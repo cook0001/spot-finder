@@ -1,0 +1,56 @@
+name: Bug report
+description: Report a skilling spot, requirement check, highlight, or routing issue in Spot Finder
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Skill / spot recommendations and requirements
+        - Account quest / diary / level filtering
+        - Shortest Path routing
+        - Node / resource highlighting
+        - Nearest bank indicator
+        - Sidebar panel / Overlay
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: RuneLite version and Spot Finder version
+      placeholder: "e.g. RuneLite 1.11.x, Plugin Hub latest"
+    validations:
+      required: true
+
+  - type: input
+    id: spot
+    attributes:
+      label: Skill, account level/type, and affected spot
+      placeholder: "e.g. Woodcutting 75, Ironman, Prifddinas teaks"
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the incorrect spot data, missing highlight, or routing error and what you expected.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: RuneLite logs or screenshot notes
+      description: Paste any relevant lines from `~/.runelite/logs/client.log` or attach a screenshot.
+      render: text

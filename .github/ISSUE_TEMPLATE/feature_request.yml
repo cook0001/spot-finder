@@ -1,0 +1,20 @@
+name: Feature request
+description: Propose a new skilling spot, training method, or filter for Spot Finder
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Missing spot, skill, or workflow use case
+      description: Describe the skilling location, requirement, or filter you want added.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed spot details or behavior
+      description: Include skill level, quest/diary requirements, coordinates or area name, and nearest bank if proposing a spot.
+    validations:
+      required: true
