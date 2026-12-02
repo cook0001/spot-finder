@@ -1,11 +1,14 @@
 package com.spotfinder.overlay;
 
 import com.spotfinder.data.BankInfo;
+import com.spotfinder.data.GatheringSkill;
 import com.spotfinder.data.GatheringSpot;
 import com.spotfinder.data.ResourceType;
+import com.spotfinder.ranking.SpotRanker;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.Function;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -23,7 +26,7 @@ import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * Event-driven scene tracker for active resource objects, resource NPCs, and loaded bank/deposit objects.
+ * Event-driven scene tracker for active resource objects, resource NPCs, and loaded bank/deposit entities.
  * Avoids per-frame or per-tick full-scene scans; scans once only when the active resource changes.
  */
 @Singleton
@@ -36,6 +39,8 @@ public class SceneResourceTracker
 	private final Set<TileObject> trackedResources = new HashSet<>();
 	private final Set<NPC> trackedNpcs = new HashSet<>();
 	private final Set<TileObject> trackedBanks = new HashSet<>();
+	private final Set<NPC> trackedBankNpcs = new HashSet<>();
+	private final Set<TileObject> trackedMultiLocs = new HashSet<>();
 	private final Set<TileObject> trackedResourcesView = Collections.unmodifiableSet(trackedResources);
 	private final Set<NPC> trackedNpcsView = Collections.unmodifiableSet(trackedNpcs);
 	private final Set<TileObject> trackedBanksView = Collections.unmodifiableSet(trackedBanks);
@@ -66,9 +71,12 @@ public class SceneResourceTracker
 
 	public void clear()
 	{
+		activeResource = null;
 		trackedResources.clear();
 		trackedNpcs.clear();
 		trackedBanks.clear();
+		trackedBankNpcs.clear();
+		trackedMultiLocs.clear();
 	}
 
 	/**
@@ -80,10 +88,17 @@ public class SceneResourceTracker
 		this.activeResource = resource;
 		trackedResources.clear();
 		trackedNpcs.clear();
+		trackedMultiLocs.clear();
 
 		if (client.getGameState() != GameState.LOGGED_IN)
 		{
 			trackedBanks.clear();
+			trackedBankNpcs.clear();
+			return;
+		}
+
+		if (resource == null)
+		{
 			return;
 		}
 
@@ -93,9 +108,9 @@ public class SceneResourceTracker
 			return;
 		}
 
-		boolean needBankScan = trackedBanks.isEmpty();
+		boolean needBankScan = trackedBanks.isEmpty() && trackedBankNpcs.isEmpty();
 		Scene scene = worldView.getScene();
-		if (scene != null && (resource != null || needBankScan))
+		if (scene != null)
 		{
 			Tile[][][] tiles = scene.getTiles();
 			if (tiles != null)
@@ -141,14 +156,32 @@ public class SceneResourceTracker
 			}
 		}
 
-		if (resource != null && (!resource.getNpcIds().isEmpty() || resource.getNpcAction() != null))
+		if (!resource.getNpcIds().isEmpty() || resource.getNpcAction() != null || needBankScan)
 		{
 			for (NPC npc : worldView.npcs())
 			{
-				if (npc != null && matchesActiveNpc(npc))
+				if (npc != null)
 				{
-					trackedNpcs.add(npc);
+					considerNpc(npc, needBankScan);
 				}
+			}
+		}
+	}
+
+	public void onVarbitChanged()
+	{
+		ResourceType resource = activeResource;
+		if (resource == null || !resource.isDynamicMultiLoc() || client.getGameState() != GameState.LOGGED_IN)
+		{
+			return;
+		}
+		for (TileObject obj : trackedMultiLocs)
+		{
+			trackedResources.remove(obj);
+			ObjectComposition resolvedComp = resolveObjectComposition(obj.getId());
+			if (matchesResourceObject(resource, obj.getId(), resolvedComp))
+			{
+				trackedResources.add(obj);
 			}
 		}
 	}
@@ -170,13 +203,14 @@ public class SceneResourceTracker
 		}
 		trackedResources.remove(obj);
 		trackedBanks.remove(obj);
+		trackedMultiLocs.remove(obj);
 	}
 
 	public void onNpcSpawned(NPC npc)
 	{
-		if (npc != null && matchesActiveNpc(npc))
+		if (npc != null)
 		{
-			trackedNpcs.add(npc);
+			considerNpc(npc, true);
 		}
 	}
 
@@ -185,6 +219,7 @@ public class SceneResourceTracker
 		if (npc != null)
 		{
 			trackedNpcs.remove(npc);
+			trackedBankNpcs.remove(npc);
 		}
 	}
 
@@ -225,6 +260,11 @@ public class SceneResourceTracker
 			return false;
 		}
 		ResourceType resource = spot.getResource();
+		// Runecraft altars reside in altar dimensions (y 4750..5050), away from the surface mysterious ruins.
+		if (resource.getSkill() == GatheringSkill.RUNECRAFT && nodeLoc.getY() >= 4750 && nodeLoc.getY() <= 5050)
+		{
+			return true;
+		}
 		// Action-only resources (e.g. Agility "Climb") always stay scoped to the spot radius to avoid false matches.
 		boolean forceLocal = resource.getObjectIds().isEmpty() && resource.getNpcIds().isEmpty();
 		if (!onlyNearSpot && !forceLocal)
@@ -237,14 +277,30 @@ public class SceneResourceTracker
 
 	/**
 	 * Finds a loaded bank or deposit box object belonging to the active spot.
-	 * When the spot defines a bank location, only objects near that bank are returned so unrelated
-	 * banks in other towns are never mislabeled. When a spot has no predefined bank, falls back to
-	 * a nearby bank only while the player is actually near the spot.
 	 */
 	@Nullable
 	public TileObject findSpotBankObject(@Nullable GatheringSpot spot, WorldPoint playerLoc)
 	{
-		if (trackedBanks.isEmpty() || spot == null || playerLoc == null)
+		return findClosestBankCandidate(trackedBanks, TileObject::getWorldLocation, spot, playerLoc);
+	}
+
+	/**
+	 * Finds a loaded bank NPC belonging to the active spot.
+	 */
+	@Nullable
+	public NPC findSpotBankNpc(@Nullable GatheringSpot spot, WorldPoint playerLoc)
+	{
+		return findClosestBankCandidate(trackedBankNpcs, NPC::getWorldLocation, spot, playerLoc);
+	}
+
+	@Nullable
+	private static <T> T findClosestBankCandidate(
+		Set<T> candidates,
+		Function<T, WorldPoint> locFn,
+		@Nullable GatheringSpot spot,
+		@Nullable WorldPoint playerLoc)
+	{
+		if (candidates.isEmpty() || spot == null || playerLoc == null)
 		{
 			return null;
 		}
@@ -258,11 +314,11 @@ public class SceneResourceTracker
 			{
 				return null;
 			}
-			TileObject bestNearHint = null;
+			T bestNearHint = null;
 			int bestPlayerDist = Integer.MAX_VALUE;
-			for (TileObject bankObj : trackedBanks)
+			for (T candidate : candidates)
 			{
-				WorldPoint objLoc = bankObj.getWorldLocation();
+				WorldPoint objLoc = locFn.apply(candidate);
 				if (objLoc == null || objLoc.getPlane() != plane)
 				{
 					continue;
@@ -273,24 +329,24 @@ public class SceneResourceTracker
 					if (distToPlayer < bestPlayerDist)
 					{
 						bestPlayerDist = distToPlayer;
-						bestNearHint = bankObj;
+						bestNearHint = candidate;
 					}
 				}
 			}
 			return bestNearHint;
 		}
 
-		boolean sameBand = (playerLoc.getY() >= 4500) == (spot.getLocation().getY() >= 4500);
-		if (!sameBand || playerLoc.distanceTo2D(spot.getLocation()) > spot.getHighlightRadius() + 24)
+		if (SpotRanker.isUnderground(playerLoc) != SpotRanker.isUnderground(spot.getLocation())
+			|| playerLoc.distanceTo2D(spot.getLocation()) > spot.getHighlightRadius() + 24)
 		{
 			return null;
 		}
 
-		TileObject bestNearPlayer = null;
+		T bestNearPlayer = null;
 		int bestPlayerDist = BANK_FALLBACK_MAX_DISTANCE;
-		for (TileObject bankObj : trackedBanks)
+		for (T candidate : candidates)
 		{
-			WorldPoint objLoc = bankObj.getWorldLocation();
+			WorldPoint objLoc = locFn.apply(candidate);
 			if (objLoc == null || objLoc.getPlane() != plane)
 			{
 				continue;
@@ -299,7 +355,7 @@ public class SceneResourceTracker
 			if (distToPlayer < bestPlayerDist)
 			{
 				bestPlayerDist = distToPlayer;
-				bestNearPlayer = bankObj;
+				bestNearPlayer = candidate;
 			}
 		}
 		return bestNearPlayer;
@@ -307,40 +363,98 @@ public class SceneResourceTracker
 
 	private void considerTileObject(TileObject obj, boolean checkBank)
 	{
+		ObjectComposition baseComp = client.getObjectDefinition(obj.getId());
+		ObjectComposition resolvedComp = baseComp;
+		if (baseComp != null && baseComp.getImpostorIds() != null)
+		{
+			trackedMultiLocs.add(obj);
+			resolvedComp = baseComp.getImpostor();
+		}
+
 		ResourceType resource = activeResource;
-		boolean matchedResource = false;
-		if (resource != null && resource.matchesObjectId(obj.getId()))
+		if (resource != null && matchesResourceObject(resource, obj.getId(), resolvedComp))
 		{
 			trackedResources.add(obj);
-			matchedResource = true;
 		}
 
-		boolean needActionResource = resource != null && !matchedResource && resource.getObjectAction() != null;
-		if (!checkBank && !needActionResource)
+		if (checkBank && isBankObject(resolvedComp))
 		{
-			return;
+			trackedBanks.add(obj);
 		}
+	}
 
-		String[] actions = getResolvedObjectActions(obj.getId());
-		if (actions == null)
+	private static boolean matchesResourceObject(ResourceType resource, int baseObjectId, @Nullable ObjectComposition resolvedComp)
+	{
+		int resolvedId = resolvedComp != null ? resolvedComp.getId() : baseObjectId;
+		boolean idMatch = resource.matchesObjectId(baseObjectId) || resource.matchesObjectId(resolvedId);
+		String resolvedName = resolvedComp != null ? resolvedComp.getName() : null;
+		String[] actions = resolvedComp != null ? resolvedComp.getActions() : null;
+		boolean actionMatch = resource.matchesObjectActionAndName(actions, resolvedName);
+		if (resource.isRequireActionMatch())
 		{
-			return;
+			return (idMatch || resource.getObjectIds().isEmpty()) && actionMatch;
 		}
-		for (String action : actions)
+		return idMatch || actionMatch;
+	}
+
+	private static boolean isBankObject(@Nullable ObjectComposition comp)
+	{
+		if (comp == null || comp.getActions() == null)
+		{
+			return false;
+		}
+		String name = comp.getName();
+		String lowerName = name != null ? name.toLowerCase(java.util.Locale.ROOT) : "";
+		boolean bankNamed = lowerName.contains("bank") || lowerName.contains("deposit");
+		for (String action : comp.getActions())
 		{
 			if (action == null)
 			{
 				continue;
 			}
-			if (needActionResource && action.equalsIgnoreCase(resource.getObjectAction()))
+			if (action.equalsIgnoreCase("Bank") || action.equalsIgnoreCase("Deposit"))
 			{
-				trackedResources.add(obj);
+				return true;
 			}
-			if (checkBank && (action.equalsIgnoreCase("Bank") || action.equalsIgnoreCase("Deposit")))
+			if (bankNamed && (action.equalsIgnoreCase("Use") || action.equalsIgnoreCase("Collect")))
 			{
-				trackedBanks.add(obj);
+				return true;
 			}
 		}
+		return false;
+	}
+
+	private void considerNpc(NPC npc, boolean checkBank)
+	{
+		if (matchesActiveNpc(npc))
+		{
+			trackedNpcs.add(npc);
+		}
+		if (checkBank && isBankNpc(npc))
+		{
+			trackedBankNpcs.add(npc);
+		}
+	}
+
+	private static boolean isBankNpc(NPC npc)
+	{
+		NPCComposition comp = npc.getTransformedComposition();
+		if (comp == null)
+		{
+			comp = npc.getComposition();
+		}
+		if (comp == null || comp.getActions() == null)
+		{
+			return false;
+		}
+		for (String action : comp.getActions())
+		{
+			if (action != null && action.equalsIgnoreCase("Bank"))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private boolean matchesActiveNpc(NPC npc)
@@ -379,7 +493,7 @@ public class SceneResourceTracker
 	}
 
 	@Nullable
-	private String[] getResolvedObjectActions(int objectId)
+	private ObjectComposition resolveObjectComposition(int objectId)
 	{
 		ObjectComposition comp = client.getObjectDefinition(objectId);
 		if (comp == null)
@@ -388,12 +502,8 @@ public class SceneResourceTracker
 		}
 		if (comp.getImpostorIds() != null)
 		{
-			comp = comp.getImpostor();
-			if (comp == null)
-			{
-				return null;
-			}
+			return comp.getImpostor();
 		}
-		return comp.getActions();
+		return comp;
 	}
 }

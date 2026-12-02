@@ -65,7 +65,7 @@ public class SpotRankerTest
 		GatheringSpot shiloUndergroundGems = SpotCatalog.findById("mine-gem-shilo-underground").orElseThrow();
 		EvaluatedSpot evalUnderground = SpotRanker.evaluate(shiloUndergroundGems, midP2p);
 		assertEquals(UnlockStatus.LOCKED, evalUnderground.getUnlockStatus());
-		assertTrue(evalUnderground.getMissingRequirements().contains(DiaryTier.KARAMJA_HARD.getDisplayName()));
+		assertTrue(evalUnderground.getMissingRequirements().contains(DiaryTier.KARAMJA_MEDIUM.getDisplayName()));
 
 		GatheringSpot craftingGuildSilver = SpotCatalog.findById("mine-silver-crafting-guild").orElseThrow();
 		EvaluatedSpot evalNoBank = SpotRanker.evaluate(craftingGuildSilver, midP2p);
@@ -418,5 +418,85 @@ public class SpotRankerTest
 		assertTrue(SceneResourceTracker.isNodeInScope(nearClimb, 0, draynorRooftop, false));
 		assertFalse("Action-only rooftop start must not highlight ladders across the map in Global mode",
 			SceneResourceTracker.isNodeInScope(farClimb, 0, draynorRooftop, false));
+
+		// Runecraft altars live in altar rooms (y 4750..5050), separate from Mysterious Ruins on surface.
+		GatheringSpot airAltar = SpotCatalog.findById("rc-altar-air").orElseThrow();
+		assertTrue(SceneResourceTracker.isNodeInScope(new WorldPoint(2841, 4830, 0), 0, airAltar, true));
+
+		// Fossil Island Birdhouse radius covers both Verdant Valley and Mushroom Meadow.
+		GatheringSpot birdhouses = SpotCatalog.findById("hunt-birdhouse-verdant").orElseThrow();
+		assertTrue(SceneResourceTracker.isNodeInScope(new WorldPoint(3677, 3882, 0), 0, birdhouses, true));
+	}
+
+	@Test
+	public void f2pBankGatingNonBoostablePrifDistanceAndDataFixesHold()
+	{
+		Map<Skill, Integer> levels = new EnumMap<>(Skill.class);
+		levels.put(Skill.CRAFTING, 99);
+		levels.put(Skill.MINING, 69);
+		levels.put(Skill.FISHING, 85);
+		levels.put(Skill.FARMING, 40);
+		levels.put(Skill.HUNTER, 39);
+		levels.put(Skill.AGILITY, 10);
+
+		AccountSnapshot f2p99Craft = AccountSnapshot.builder()
+			.loggedIn(true)
+			.membersWorld(false)
+			.playerLocation(new WorldPoint(3210, 3424, 0))
+			.skillLevels(levels)
+			.completedQuests(EnumSet.of(Quest.FISHING_CONTEST, Quest.CHILDREN_OF_THE_SUN, Quest.SONG_OF_THE_ELVES))
+			.completedDiaries(Collections.emptySet())
+			.build();
+
+		GatheringSpot craftingSilver = SpotCatalog.findById("mine-silver-crafting-guild").orElseThrow();
+		assertFalse("Crafting Guild bank chest is members-only on F2P worlds even at 99 Crafting",
+			SpotRanker.evaluate(craftingSilver, f2p99Craft).isBankUnlocked());
+
+		AccountSnapshot p2p = AccountSnapshot.builder()
+			.loggedIn(true)
+			.membersWorld(true)
+			.playerLocation(new WorldPoint(3210, 3424, 0))
+			.skillLevels(levels)
+			.completedQuests(EnumSet.of(Quest.FISHING_CONTEST, Quest.CHILDREN_OF_THE_SUN, Quest.SONG_OF_THE_ELVES))
+			.completedDiaries(Collections.emptySet())
+			.build();
+
+		GatheringSpot mlmUpper = SpotCatalog.findById("mine-mlm-upper").orElseThrow();
+		assertEquals("MLM Upper Level is non-boostable at 69 Mining",
+			UnlockStatus.LOCKED, SpotRanker.evaluate(mlmUpper, p2p).getUnlockStatus());
+
+		GatheringSpot prifMagic = SpotCatalog.findById("wc-magic-prif").orElseThrow();
+		assertFalse("Prifddinas surface should not be treated as underground",
+			SpotRanker.isUnderground(prifMagic.getLocation()));
+		assertTrue("Prifddinas surface distance should be computed from Varrock",
+			SpotRanker.evaluate(prifMagic, p2p).hasPlayerDistance());
+		GatheringSpot trahaearnRunite = SpotCatalog.findById("mine-runite-trahaearn").orElseThrow();
+		assertTrue("Trahaearn Mine should be underground",
+			SpotRanker.isUnderground(trahaearnRunite.getLocation()));
+
+		GatheringSpot darkCrab = SpotCatalog.findById("fish-dark-crab-resource-area").orElseThrow();
+		assertTrue("85 Fishing unlocks Dark Crabs without Wilderness Elite",
+			SpotRanker.evaluate(darkCrab, p2p).isUnlocked());
+
+		GatheringSpot minnows = SpotCatalog.findById("fish-minnow-guild").orElseThrow();
+		assertFalse("Minnows do not receive +7 guild boost", minnows.hasSevenLevelGuildBoost());
+		assertTrue(minnows.getRequirements().getRequiredQuests().contains(Quest.FISHING_CONTEST));
+
+		GatheringSpot farmerGuild = SpotCatalog.findById("thief-farmer-farming-guild").orElseThrow();
+		assertEquals("40 Farming cannot enter Farming Guild",
+			UnlockStatus.LOCKED, SpotRanker.evaluate(farmerGuild, p2p).getUnlockStatus());
+
+		GatheringSpot jerboa = SpotCatalog.findById("hunt-jerboa-hunter-guild").orElseThrow();
+		assertFalse("39 Hunter cannot use Hunter Guild bank (requires 46)",
+			SpotRanker.evaluate(jerboa, p2p).isBankUnlocked());
+
+		assertEquals(ResourceType.FURNACE,
+			SpotRanker.recommendBestResource(GatheringSkill.STATIONS, p2p, RankOptions.builder().build()));
+		assertEquals(ResourceType.ROOFTOP_COURSES,
+			SpotRanker.recommendBestResource(GatheringSkill.AGILITY, p2p, RankOptions.builder().build()));
+
+		assertTrue(ResourceType.REDWOOD_TREE.matchesObjectActionAndName(new String[]{"Chop down"}, "Redwood tree"));
+		assertTrue(ResourceType.ROOFTOP_COURSES.matchesObjectActionAndName(new String[]{"Squeeze-through"}, "Obstacle pipe"));
+		assertTrue(ResourceType.BLOOD_AND_SOUL.matchesObjectActionAndName(new String[]{"Craft-rune"}, "Altar"));
 	}
 }

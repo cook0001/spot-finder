@@ -484,9 +484,9 @@ final class FishingSpots
 				.requirements(SpotRequirement.builder()
 					.membersOnly(true)
 					.skillLevel(Skill.FISHING, 82)
-					.extraNote("Full Angler's outfit required to board platform")
+					.quest(Quest.FISHING_CONTEST)
+					.extraNote("Full Angler's outfit + Fishing Contest required to board platform")
 					.build())
-				.guildBoost(true)
 				.tip("Stackable minnows (40 minnows = 1 noted shark) — fastest sharks in the game.")
 				.build(),
 
@@ -517,8 +517,7 @@ final class FishingSpots
 				.bank(BankInfo.NONE)
 				.requirements(SpotRequirement.builder()
 					.membersOnly(true)
-					.diary(DiaryTier.WILDERNESS_ELITE)
-					.extraNote("Wilderness Elite unlocks free entry + boosted catch rate; Piles notes crabs")
+					.extraNote("7,500 gp entry (free + boosted catch rate with Wilderness Elite); Piles notes crabs")
 					.build())
 				.wilderness(true)
 				.tip("Super AFK with Fish Barrel + Piles noting; watch for PKers (Deep Wilderness).")

@@ -29,4 +29,16 @@ public class GatheringSpot
 	{
 		return resource.isMembersOnly() || requirements.isMembersOnly();
 	}
+
+	public boolean hasSevenLevelGuildBoost()
+	{
+		if (!guildBoost)
+		{
+			return false;
+		}
+		GatheringSkill skill = resource.getSkill();
+		return skill == GatheringSkill.MINING
+			|| skill == GatheringSkill.WOODCUTTING
+			|| (skill == GatheringSkill.FISHING && resource != ResourceType.MINNOW);
+	}
 }

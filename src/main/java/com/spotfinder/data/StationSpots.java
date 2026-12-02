@@ -338,7 +338,7 @@ final class StationSpots
 				.location(new WorldPoint(2936, 3286, 1))
 				.highlightRadius(10)
 				.nodeCount(1)
-				.bank(BankInfo.bank("Crafting Guild Bank Chest", CRAFTING_GUILD_BANK, 10, DiaryTier.FALADOR_HARD, Skill.CRAFTING, 99))
+				.bank(BankInfo.membersBank("Crafting Guild Bank Chest", CRAFTING_GUILD_BANK, 10, DiaryTier.FALADOR_HARD, Skill.CRAFTING, 99))
 				.requirements(SpotRequirement.builder()
 					.membersOnly(false)
 					.skillLevel(Skill.CRAFTING, 40)

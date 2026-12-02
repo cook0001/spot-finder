@@ -199,6 +199,7 @@ public class SpotFinderPanel extends PluginPanel
 			this.globalHighlight = !config.highlightOnlyNearSpot();
 			updateFilterPillStyles();
 			updateAccountStatusHeader();
+			updateActiveBanner();
 			rebuildSpotList();
 		});
 	}
@@ -640,7 +641,12 @@ public class SpotFinderPanel extends PluginPanel
 			new EmptyBorder(6, 7, 6, 7)
 		));
 		activeBannerText.setText(targetText);
-		if (shortestPathAvailable)
+		if (!config.routeWithShortestPath())
+		{
+			activeRouteHint.setText("World Map pin + minimap arrow active (Shortest Path disabled)");
+			activeRouteHint.setForeground(BANK_GOLD);
+		}
+		else if (shortestPathAvailable)
 		{
 			activeRouteHint.setText("Shortest Path route + World Map pin active");
 			activeRouteHint.setForeground(ACCENT_TEAL_TEXT);
@@ -692,11 +698,7 @@ public class SpotFinderPanel extends PluginPanel
 		List<GatheringSpot> candidates;
 		if (isSearching)
 		{
-			candidates = filterBySearch(SpotCatalog.getSpotsForSkill(selectedSkill), query);
-			if (candidates.isEmpty())
-			{
-				candidates = filterBySearch(SpotCatalog.getAllSpots(), query);
-			}
+			candidates = filterBySearch(SpotCatalog.getAllSpots(), query);
 		}
 		else
 		{

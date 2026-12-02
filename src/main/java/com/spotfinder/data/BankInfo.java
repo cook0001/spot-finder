@@ -8,7 +8,7 @@ import net.runelite.api.coords.WorldPoint;
 @Value
 public class BankInfo
 {
-	public static final BankInfo NONE = new BankInfo("No nearby bank", null, BankType.NONE, Integer.MAX_VALUE, null, null, 0);
+	public static final BankInfo NONE = new BankInfo("No nearby bank", null, BankType.NONE, Integer.MAX_VALUE, null, null, 0, false);
 
 	String name;
 	@Nullable
@@ -20,15 +20,32 @@ public class BankInfo
 	@Nullable
 	Skill bankAltSkill;
 	int bankAltSkillLevel;
+	boolean membersOnly;
 
 	public static BankInfo bank(String name, WorldPoint location, int distanceTiles)
 	{
-		return new BankInfo(name, location, BankType.BANK, distanceTiles, null, null, 0);
+		return new BankInfo(name, location, BankType.BANK, distanceTiles, null, null, 0, false);
+	}
+
+	public static BankInfo membersBank(String name, WorldPoint location, int distanceTiles)
+	{
+		return new BankInfo(name, location, BankType.BANK, distanceTiles, null, null, 0, true);
+	}
+
+	public static BankInfo membersBank(
+		String name,
+		WorldPoint location,
+		int distanceTiles,
+		@Nullable DiaryTier diaryRequirement,
+		@Nullable Skill altSkill,
+		int altSkillLevel)
+	{
+		return new BankInfo(name, location, BankType.BANK, distanceTiles, diaryRequirement, altSkill, altSkillLevel, true);
 	}
 
 	public static BankInfo bank(String name, WorldPoint location, int distanceTiles, DiaryTier diaryRequirement)
 	{
-		return new BankInfo(name, location, BankType.BANK, distanceTiles, diaryRequirement, null, 0);
+		return new BankInfo(name, location, BankType.BANK, distanceTiles, diaryRequirement, null, 0, true);
 	}
 
 	public static BankInfo bank(
@@ -39,12 +56,12 @@ public class BankInfo
 		Skill altSkill,
 		int altSkillLevel)
 	{
-		return new BankInfo(name, location, BankType.BANK, distanceTiles, diaryRequirement, altSkill, altSkillLevel);
+		return new BankInfo(name, location, BankType.BANK, distanceTiles, diaryRequirement, altSkill, altSkillLevel, false);
 	}
 
 	public static BankInfo depositBox(String name, WorldPoint location, int distanceTiles)
 	{
-		return new BankInfo(name, location, BankType.DEPOSIT_BOX, distanceTiles, null, null, 0);
+		return new BankInfo(name, location, BankType.DEPOSIT_BOX, distanceTiles, null, null, 0, false);
 	}
 
 	public boolean hasBanking()

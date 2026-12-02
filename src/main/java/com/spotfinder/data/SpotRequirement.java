@@ -19,6 +19,9 @@ public class SpotRequirement
 
 	boolean membersOnly;
 
+	@Builder.Default
+	boolean boostable = true;
+
 	@Singular("skillLevel")
 	Map<Skill, Integer> extraSkillLevels;
 

@@ -6,6 +6,7 @@ import com.spotfinder.data.GatheringSpot;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -57,10 +58,15 @@ public class SpotRouteManager
 	@Getter
 	private volatile RouteDestination routeDestination = RouteDestination.SPOT;
 
+	private final Object mapLock = new Object();
+	private final AtomicLong routeGeneration = new AtomicLong();
+
 	private WorldMapPoint spotMapPoint;
 	private WorldMapPoint bankMapPoint;
-	private boolean shortestPathActive;
-	private boolean ownsHintArrow;
+	private volatile boolean shortestPathActive;
+	private volatile boolean ownsHintArrow;
+	private volatile boolean running = true;
+	private volatile boolean shortestPathAvailable;
 
 	@Inject
 	public SpotRouteManager(
@@ -79,22 +85,29 @@ public class SpotRouteManager
 		this.config = config;
 		this.spotPinImage = ImageUtil.loadImageResource(SpotRouteManager.class, "/com/spotfinder/map_pin.png");
 		this.bankPinImage = ImageUtil.loadImageResource(SpotRouteManager.class, "/com/spotfinder/bank_pin.png");
+		refreshShortestPathAvailability();
+	}
+
+	public void refreshShortestPathAvailability()
+	{
+		boolean available = false;
+		if (pluginManager != null)
+		{
+			for (Plugin plugin : pluginManager.getPlugins())
+			{
+				if ("Shortest Path".equalsIgnoreCase(plugin.getName()) && pluginManager.isPluginEnabled(plugin))
+				{
+					available = true;
+					break;
+				}
+			}
+		}
+		shortestPathAvailable = available;
 	}
 
 	public boolean isShortestPathAvailable()
 	{
-		if (pluginManager == null)
-		{
-			return false;
-		}
-		for (Plugin plugin : pluginManager.getPlugins())
-		{
-			if ("Shortest Path".equalsIgnoreCase(plugin.getName()) && pluginManager.isPluginEnabled(plugin))
-			{
-				return true;
-			}
-		}
-		return false;
+		return shortestPathAvailable;
 	}
 
 	@Nullable
@@ -124,6 +137,8 @@ public class SpotRouteManager
 			destination = RouteDestination.SPOT;
 		}
 
+		this.running = true;
+		this.routeGeneration.incrementAndGet();
 		this.activeSpot = spot;
 		this.routeDestination = destination;
 
@@ -136,12 +151,17 @@ public class SpotRouteManager
 			{
 				dispatchShortestPath(target);
 			}
+			else
+			{
+				clearShortestPath();
+			}
 			updateHintArrowOnClientThread();
 		}
 	}
 
 	public void clearRoute()
 	{
+		this.routeGeneration.incrementAndGet();
 		this.activeSpot = null;
 		this.routeDestination = RouteDestination.SPOT;
 		clearMapPins();
@@ -151,11 +171,24 @@ public class SpotRouteManager
 
 	public void onConfigUpdated()
 	{
-		if (activeSpot == null)
+		WorldPoint target = getActiveTargetPoint();
+		if (activeSpot == null || target == null)
 		{
+			if (!config.routeWithShortestPath())
+			{
+				clearShortestPath();
+			}
 			return;
 		}
 		refreshMapPins();
+		if (config.routeWithShortestPath())
+		{
+			dispatchShortestPath(target);
+		}
+		else
+		{
+			clearShortestPath();
+		}
 		if (!config.showHintArrow())
 		{
 			clearOwnedHintArrow();
@@ -232,44 +265,56 @@ public class SpotRouteManager
 
 	public void shutDown()
 	{
+		running = false;
 		clearRoute();
 	}
 
 	private void refreshMapPins()
 	{
-		clearMapPins();
-		GatheringSpot spot = activeSpot;
-		if (spot == null || !config.showWorldMapPin())
+		synchronized (mapLock)
 		{
-			return;
-		}
+			clearMapPinsLocked();
+			GatheringSpot spot = activeSpot;
+			if (spot == null || !config.showWorldMapPin())
+			{
+				return;
+			}
 
-		spotMapPoint = WorldMapPoint.builder()
-			.worldPoint(spot.getLocation())
-			.image(spotPinImage)
-			.tooltip("Spot Finder: " + spot.getResource().getDisplayName() + " - " + spot.getName())
-			.name(spot.getName())
-			.jumpOnClick(true)
-			.snapToEdge(true)
-			.build();
-		worldMapPointManager.add(spotMapPoint);
-
-		BankInfo bank = spot.getBank();
-		if (bank != null && bank.hasBanking() && bank.getLocation() != null)
-		{
-			bankMapPoint = WorldMapPoint.builder()
-				.worldPoint(bank.getLocation())
-				.image(bankPinImage)
-				.tooltip("Spot Finder Bank: " + bank.getName() + " (" + bank.getDistanceTiles() + "t)")
-				.name(bank.getName())
+			spotMapPoint = WorldMapPoint.builder()
+				.worldPoint(spot.getLocation())
+				.image(spotPinImage)
+				.tooltip("Spot Finder: " + spot.getResource().getDisplayName() + " - " + spot.getName())
+				.name(spot.getName())
 				.jumpOnClick(true)
 				.snapToEdge(true)
 				.build();
-			worldMapPointManager.add(bankMapPoint);
+			worldMapPointManager.add(spotMapPoint);
+
+			BankInfo bank = spot.getBank();
+			if (bank != null && bank.hasBanking() && bank.getLocation() != null)
+			{
+				bankMapPoint = WorldMapPoint.builder()
+					.worldPoint(bank.getLocation())
+					.image(bankPinImage)
+					.tooltip("Spot Finder Bank: " + bank.getName() + " (" + bank.getDistanceTiles() + "t)")
+					.name(bank.getName())
+					.jumpOnClick(true)
+					.snapToEdge(true)
+					.build();
+				worldMapPointManager.add(bankMapPoint);
+			}
 		}
 	}
 
 	private void clearMapPins()
+	{
+		synchronized (mapLock)
+		{
+			clearMapPinsLocked();
+		}
+	}
+
+	private void clearMapPinsLocked()
 	{
 		if (spotMapPoint != null)
 		{
@@ -285,7 +330,12 @@ public class SpotRouteManager
 
 	private void dispatchShortestPath(WorldPoint target)
 	{
+		final long gen = routeGeneration.get();
 		clientThread.invokeLater(() -> {
+			if (!running || routeGeneration.get() != gen || !target.equals(getActiveTargetPoint()) || !config.routeWithShortestPath())
+			{
+				return;
+			}
 			Map<String, Object> data = new HashMap<>();
 			data.put("target", target);
 			Player player = client.getLocalPlayer();

@@ -3,12 +3,12 @@ package com.spotfinder.data;
 import java.util.Arrays;
 import java.util.List;
 import net.runelite.api.Quest;
+import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
 
 final class ThievingSpots
 {
 	private static final WorldPoint ARDY_SOUTH_BANK = new WorldPoint(2655, 3283, 0);
-	private static final WorldPoint ARDY_NORTH_BANK = new WorldPoint(2616, 3333, 0);
 	private static final WorldPoint VARROCK_EAST_BANK = new WorldPoint(3253, 3420, 0);
 	private static final WorldPoint DRAYNOR_BANK = new WorldPoint(3092, 3245, 0);
 	private static final WorldPoint HOSIDIUS_BANK = new WorldPoint(1748, 3598, 0);
@@ -105,6 +105,7 @@ final class ThievingSpots
 				.bank(BankInfo.bank("Farming Guild Bank", FARMING_GUILD_BANK, 14))
 				.requirements(SpotRequirement.builder()
 					.membersOnly(true)
+					.skillLevel(Skill.FARMING, 45)
 					.extraNote("Requires 45 Farming to enter guild; 71+ Farming boosts Ranarr/Snapdragon rolls")
 					.build())
 				.ironmanHighlight(true)

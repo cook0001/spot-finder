@@ -256,7 +256,7 @@ final class RunecraftSpots
 				.resource(ResourceType.BLOOD_AND_SOUL)
 				.name("True Blood Altar (Meiyerditch Caves)")
 				.region("Morytania")
-				.location(new WorldPoint(3625, 9717, 0))
+				.location(new WorldPoint(3559, 9779, 0))
 				.highlightRadius(18)
 				.nodeCount(1)
 				.bank(BankInfo.bank("Darkmeyer Bank", DARKMEYER_BANK, 90))

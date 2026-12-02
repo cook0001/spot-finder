@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.annotation.Nullable;
 import net.runelite.api.Quest;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
@@ -94,7 +95,7 @@ public final class SpotRanker
 		{
 			status = UnlockStatus.UNLOCKED;
 		}
-		else if (options.isShowBoostable() && !hasNonSkillBlocker && maxSkillDeficit > 0 && maxSkillDeficit <= MAX_BOOST_LEVELS)
+		else if (options.isShowBoostable() && req.isBoostable() && !hasNonSkillBlocker && maxSkillDeficit > 0 && maxSkillDeficit <= MAX_BOOST_LEVELS)
 		{
 			status = UnlockStatus.BOOSTABLE;
 		}
@@ -182,7 +183,7 @@ public final class SpotRanker
 				account,
 				unlockedOnly
 			);
-			if (!unlockedSpots.isEmpty() && resource.getRequiredLevel() >= bestLevel)
+			if (!unlockedSpots.isEmpty() && (bestLevel < 0 || resource.getRequiredLevel() > bestLevel))
 			{
 				bestLevel = resource.getRequiredLevel();
 				best = resource;
@@ -222,6 +223,10 @@ public final class SpotRanker
 		{
 			return true;
 		}
+		if (bank.isMembersOnly() && !account.isMembersWorld())
+		{
+			return false;
+		}
 		boolean hasDiaryReq = bank.getBankDiaryRequirement() != null;
 		boolean hasSkillAlt = bank.getBankAltSkill() != null && bank.getBankAltSkillLevel() > 0;
 		if (!hasDiaryReq && !hasSkillAlt)
@@ -231,6 +236,18 @@ public final class SpotRanker
 		boolean meetsDiary = hasDiaryReq && account.hasCompletedDiary(bank.getBankDiaryRequirement());
 		boolean meetsSkill = hasSkillAlt && account.getSkillLevel(bank.getBankAltSkill()) >= bank.getBankAltSkillLevel();
 		return meetsDiary || meetsSkill;
+	}
+
+	public static boolean isPrifddinasSurface(@Nullable WorldPoint pt)
+	{
+		return pt != null
+			&& pt.getX() >= 3190 && pt.getX() <= 3335
+			&& pt.getY() >= 6015 && pt.getY() <= 6185;
+	}
+
+	public static boolean isUnderground(@Nullable WorldPoint pt)
+	{
+		return pt != null && pt.getY() >= 4500 && !isPrifddinasSurface(pt);
 	}
 
 	static int computePlayerDistance(WorldPoint spotPoint, AccountSnapshot account)
@@ -244,10 +261,8 @@ public final class SpotRanker
 		{
 			return -1;
 		}
-		// Underground/instanced areas live at y >= 4500; straight-line distance across surface<->dungeon is misleading.
-		boolean playerUnderground = player.getY() >= 4500;
-		boolean spotUnderground = spotPoint.getY() >= 4500;
-		if (playerUnderground != spotUnderground)
+		// Underground/instanced areas live at y >= 4500 (excluding Prifddinas surface); 2D surface<->dungeon distance is misleading.
+		if (isUnderground(player) != isUnderground(spotPoint))
 		{
 			return -1;
 		}

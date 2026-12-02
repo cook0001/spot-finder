@@ -3,6 +3,7 @@ package com.spotfinder.overlay;
 import com.spotfinder.SpotFinderConfig;
 import com.spotfinder.data.BankInfo;
 import com.spotfinder.data.GatheringSpot;
+import com.spotfinder.ranking.SpotRanker;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
@@ -24,7 +25,7 @@ import net.runelite.client.ui.overlay.OverlayUtil;
 
 public class SpotMinimapOverlay extends Overlay
 {
-	private static final int MINIMAP_BEARING_TILES = 14;
+	private static final int[] MINIMAP_BEARING_RADII = {14, 11, 8, 6};
 	private static final int MINIMAP_BEARING_MIN_DIST = 16;
 
 	private final Client client;
@@ -121,8 +122,7 @@ public class SpotMinimapOverlay extends Overlay
 			return;
 		}
 
-		boolean sameBand = (playerLoc.getY() >= 4500) == (target.getY() >= 4500);
-		if (!sameBand)
+		if (SpotRanker.isUnderground(playerLoc) != SpotRanker.isUnderground(target))
 		{
 			return;
 		}
@@ -148,10 +148,18 @@ public class SpotMinimapOverlay extends Overlay
 			return;
 		}
 
-		int stepX = (int) Math.round((dx / len) * MINIMAP_BEARING_TILES * Perspective.LOCAL_TILE_SIZE);
-		int stepY = (int) Math.round((dy / len) * MINIMAP_BEARING_TILES * Perspective.LOCAL_TILE_SIZE);
-		LocalPoint projected = new LocalPoint(playerLocal.getX() + stepX, playerLocal.getY() + stepY, worldView);
-		Point edgePt = Perspective.localToMinimap(client, projected);
+		Point edgePt = null;
+		for (int radius : MINIMAP_BEARING_RADII)
+		{
+			int stepX = (int) Math.round((dx / len) * radius * Perspective.LOCAL_TILE_SIZE);
+			int stepY = (int) Math.round((dy / len) * radius * Perspective.LOCAL_TILE_SIZE);
+			LocalPoint projected = new LocalPoint(playerLocal.getX() + stepX, playerLocal.getY() + stepY, worldView);
+			edgePt = Perspective.localToMinimap(client, projected);
+			if (edgePt != null)
+			{
+				break;
+			}
+		}
 		if (edgePt == null)
 		{
 			return;
@@ -214,6 +222,12 @@ public class SpotMinimapOverlay extends Overlay
 	private LocalPoint resolveBankLocalPoint(GatheringSpot spot, WorldPoint playerLoc, WorldView worldView)
 	{
 		TileObject bankObj = tracker.findSpotBankObject(spot, playerLoc);
+		NPC bankNpc = tracker.findSpotBankNpc(spot, playerLoc);
+		if (bankNpc != null && (bankObj == null
+			|| playerLoc.distanceTo2D(bankNpc.getWorldLocation()) < playerLoc.distanceTo2D(bankObj.getWorldLocation())))
+		{
+			return bankNpc.getLocalLocation();
+		}
 		if (bankObj != null)
 		{
 			return bankObj.getLocalLocation();

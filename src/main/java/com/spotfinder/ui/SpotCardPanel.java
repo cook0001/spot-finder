@@ -237,12 +237,17 @@ class SpotCardPanel extends JPanel
 
 		String extraNote = spot.getRequirements() != null ? spot.getRequirements().getExtraNote() : null;
 		String tip = spot.getTip();
-		String detailLine = (tip != null && !tip.isEmpty()) ? tip : extraNote;
-		if (detailLine != null && !detailLine.isEmpty())
+		if (extraNote != null && !extraNote.isEmpty() && !extraNote.equals(tip))
 		{
 			c.gridy++;
 			c.insets = new Insets(2, 0, 0, 0);
-			add(createWrappedText(detailLine, FontManager.getRunescapeSmallFont(), MUTED_TEXT), c);
+			add(createWrappedText("Note: " + extraNote, FontManager.getRunescapeSmallFont(), new Color(185, 200, 215)), c);
+		}
+		if (tip != null && !tip.isEmpty())
+		{
+			c.gridy++;
+			c.insets = new Insets(2, 0, 0, 0);
+			add(createWrappedText(tip, FontManager.getRunescapeSmallFont(), MUTED_TEXT), c);
 		}
 
 		c.gridy++;

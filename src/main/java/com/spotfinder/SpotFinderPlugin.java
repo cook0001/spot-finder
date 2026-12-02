@@ -15,7 +15,10 @@ import com.spotfinder.ui.SpotFinderPanel;
 import java.awt.image.BufferedImage;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import javax.inject.Inject;
+import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
@@ -38,6 +41,7 @@ import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.PluginChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.plugins.Plugin;
@@ -106,28 +110,23 @@ public class SpotFinderPlugin extends Plugin
 	@Inject
 	private SpotInfoOverlay infoOverlay;
 
-	private SpotFinderPanel panel;
+	private volatile SpotFinderPanel panel;
 	private NavigationButton navButton;
 
+	private volatile boolean running;
 	private boolean accountRefreshNeeded;
 	private WorldPoint lastSnapshotLocation;
 
 	@Override
 	protected void startUp()
 	{
+		running = true;
+		routeManager.refreshShortestPathAvailability();
 		overlayManager.add(sceneOverlay);
 		overlayManager.add(minimapOverlay);
 		overlayManager.add(infoOverlay);
 
-		panel = new SpotFinderPanel(
-			config,
-			configManager,
-			skillIconManager,
-			itemManager,
-			this::handleSelectSpot,
-			this::clearActiveSpot,
-			this::requestAccountRefresh
-		);
+		panel = createPanelOnEdt();
 
 		BufferedImage icon = ImageUtil.loadImageResource(SpotFinderPlugin.class, "/com/spotfinder/icon.png");
 		navButton = NavigationButton.builder()
@@ -146,9 +145,58 @@ public class SpotFinderPlugin extends Plugin
 		log.debug("Spot Finder started");
 	}
 
+	private SpotFinderPanel createPanelOnEdt()
+	{
+		if (SwingUtilities.isEventDispatchThread())
+		{
+			return new SpotFinderPanel(
+				config,
+				configManager,
+				skillIconManager,
+				itemManager,
+				this::handleSelectSpot,
+				this::clearActiveSpot,
+				this::requestAccountRefresh
+			);
+		}
+		CompletableFuture<SpotFinderPanel> future = new CompletableFuture<>();
+		SwingUtilities.invokeLater(() -> {
+			try
+			{
+				future.complete(new SpotFinderPanel(
+					config,
+					configManager,
+					skillIconManager,
+					itemManager,
+					this::handleSelectSpot,
+					this::clearActiveSpot,
+					this::requestAccountRefresh
+				));
+			}
+			catch (Throwable t)
+			{
+				future.completeExceptionally(t);
+			}
+		});
+		try
+		{
+			return future.get();
+		}
+		catch (InterruptedException ex)
+		{
+			Thread.currentThread().interrupt();
+			throw new IllegalStateException("Interrupted creating SpotFinderPanel", ex);
+		}
+		catch (ExecutionException ex)
+		{
+			throw new IllegalStateException("Failed creating SpotFinderPanel", ex.getCause());
+		}
+	}
+
 	@Override
 	protected void shutDown()
 	{
+		running = false;
 		if (navButton != null)
 		{
 			clientToolbar.removeNavigation(navButton);
@@ -159,7 +207,7 @@ public class SpotFinderPlugin extends Plugin
 		overlayManager.remove(infoOverlay);
 
 		routeManager.shutDown();
-		sceneTracker.clear();
+		clientThread.invokeLater(sceneTracker::clear);
 		panel = null;
 		lastSnapshotLocation = null;
 		accountRefreshNeeded = false;
@@ -210,6 +258,7 @@ public class SpotFinderPlugin extends Plugin
 		{
 			accountRefreshNeeded = true;
 		}
+		sceneTracker.onVarbitChanged();
 	}
 
 	@Subscribe
@@ -292,51 +341,90 @@ public class SpotFinderPlugin extends Plugin
 	}
 
 	@Subscribe
+	public void onPluginChanged(PluginChanged event)
+	{
+		routeManager.refreshShortestPathAvailability();
+		SpotFinderPanel targetPanel = panel;
+		if (targetPanel != null)
+		{
+			targetPanel.updateActiveSpot(
+				routeManager.getActiveSpot(),
+				routeManager.getRouteDestination(),
+				routeManager.isShortestPathAvailable()
+			);
+		}
+	}
+
+	@Subscribe
 	public void onConfigChanged(ConfigChanged event)
 	{
 		if (!SpotFinderConfig.GROUP.equals(event.getGroup()))
 		{
 			return;
 		}
-		routeManager.onConfigUpdated();
-		if (panel != null)
+		String key = event.getKey();
+		if (key != null && key.startsWith("ui"))
 		{
-			panel.onConfigUpdated();
+			return;
+		}
+		routeManager.onConfigUpdated();
+		SpotFinderPanel targetPanel = panel;
+		if (targetPanel != null)
+		{
+			targetPanel.onConfigUpdated();
 		}
 	}
 
 	private void handleSelectSpot(GatheringSpot spot, SpotRouteManager.RouteDestination destination)
 	{
 		routeManager.selectAndRoute(spot, destination);
-		clientThread.invokeLater(() -> sceneTracker.setActiveResource(spot.getResource()));
-		if (panel != null)
+		clientThread.invokeLater(() -> {
+			if (running)
+			{
+				sceneTracker.setActiveResource(spot != null ? spot.getResource() : null);
+			}
+		});
+		SpotFinderPanel targetPanel = panel;
+		if (targetPanel != null)
 		{
-			panel.updateActiveSpot(spot, destination, routeManager.isShortestPathAvailable());
+			targetPanel.updateActiveSpot(spot, destination, routeManager.isShortestPathAvailable());
 		}
 	}
 
 	public void clearActiveSpot()
 	{
 		routeManager.clearRoute();
-		clientThread.invokeLater(() -> sceneTracker.setActiveResource(null));
-		if (panel != null)
+		clientThread.invokeLater(() -> {
+			if (running)
+			{
+				sceneTracker.setActiveResource(null);
+			}
+		});
+		SpotFinderPanel targetPanel = panel;
+		if (targetPanel != null)
 		{
-			panel.updateActiveSpot(null, SpotRouteManager.RouteDestination.SPOT, routeManager.isShortestPathAvailable());
+			targetPanel.updateActiveSpot(null, SpotRouteManager.RouteDestination.SPOT, routeManager.isShortestPathAvailable());
 		}
 	}
 
 	private void requestAccountRefresh()
 	{
-		clientThread.invokeLater(this::refreshAccountSnapshotNow);
+		clientThread.invokeLater(() -> {
+			if (running)
+			{
+				refreshAccountSnapshotNow();
+			}
+		});
 	}
 
 	private void refreshAccountSnapshotNow()
 	{
 		AccountSnapshot snapshot = AccountSnapshot.fromClient(client, SpotCatalog.getTrackedQuests());
 		lastSnapshotLocation = snapshot.getPlayerLocation();
-		if (panel != null)
+		SpotFinderPanel targetPanel = panel;
+		if (targetPanel != null)
 		{
-			panel.updateAccountState(snapshot);
+			targetPanel.updateAccountState(snapshot);
 		}
 	}
 }

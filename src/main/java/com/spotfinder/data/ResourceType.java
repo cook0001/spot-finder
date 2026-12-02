@@ -3,6 +3,7 @@ package com.spotfinder.data;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import javax.annotation.Nullable;
 import lombok.Getter;
@@ -40,7 +41,7 @@ public enum ResourceType
 	TEAK_TREE(
 		GatheringSkill.WOODCUTTING, "Teak Tree", 35, ItemID.TEAK_LOGS, true, "Teak_tree",
 		ids(ObjectID.TEAKTREE, ObjectID.TEAKTREE_UPDATE, ObjectID.PRIF_TEAKTREE, ObjectID.TEAK_TREE_FULLYGROWN),
-		ids(), null, null
+		ids(), actions(), null, false, true, null
 	),
 	MAPLE_TREE(
 		GatheringSkill.WOODCUTTING, "Maple Tree", 45, ItemID.MAPLE_LOGS, true, "Maple_tree",
@@ -50,7 +51,7 @@ public enum ResourceType
 	MAHOGANY_TREE(
 		GatheringSkill.WOODCUTTING, "Mahogany Tree", 50, ItemID.MAHOGANY_LOGS, true, "Mahogany_tree",
 		ids(ObjectID.MAHOGANYTREE, ObjectID.MAHOGANYTREE_UPDATE, ObjectID.PRIF_MAHOGANYTREE, ObjectID.MAHOGANY_TREE_FULLYGROWN),
-		ids(), null, null
+		ids(), actions(), null, false, true, null
 	),
 	YEW_TREE(
 		GatheringSkill.WOODCUTTING, "Yew Tree", 60, ItemID.YEW_LOGS, false, "Yew_tree",
@@ -64,18 +65,21 @@ public enum ResourceType
 	),
 	SULLIUSCEP(
 		GatheringSkill.WOODCUTTING, "Sulliusceps", 65, ItemID.FOSSIL_VOLCANIC_ASH, true, "Sulliuscep",
-		ids(ObjectID.FOSSIL_CEP_MULTI1),
-		ids(), "Chop", null
+		ids(
+			ObjectID.FOSSIL_CEP_MULTI1, ObjectID.FOSSIL_CEP_MULTI2, ObjectID.FOSSIL_CEP_MULTI3,
+			ObjectID.FOSSIL_CEP_MULTI4, ObjectID.FOSSIL_CEP_MULTI5, ObjectID.FOSSIL_CEP_MULTI6
+		),
+		ids(), actions("Chop"), null, true, false, null
 	),
 	MAGIC_TREE(
 		GatheringSkill.WOODCUTTING, "Magic Tree", 75, ItemID.MAGIC_LOGS, true, "Magic_tree",
 		ids(ObjectID.MAGICTREE, ObjectID.PRIF_MAGICTREE),
-		ids(), null, null
+		ids(), actions(), null, false, false, null
 	),
 	REDWOOD_TREE(
 		GatheringSkill.WOODCUTTING, "Redwood Tree", 90, ItemID.REDWOOD_LOGS, true, "Redwood_tree",
 		ids(ObjectID.REDWOODTREE_L, ObjectID.REDWOODTREE_R),
-		ids(), null, null
+		ids(), actions("Chop down"), terms("Redwood"), false, true, null
 	),
 
 	COPPER_ORE(
@@ -256,7 +260,7 @@ public enum ResourceType
 	),
 	BIRDHOUSE_RUNS(
 		GatheringSkill.HUNTER, "Birdhouse Spots", 5, ItemID.BIRDHOUSE_NORMAL, true, "Bird_house_trapping",
-		ids(), ids(), "Build", null
+		ids(), ids(), actions("Build", "Interact", "Empty", "Investigate"), terms("Space", "Birdhouse"), false, true, null
 	),
 	COPPER_LONGTAIL(
 		GatheringSkill.HUNTER, "Copper Longtail", 9, ItemID.HUNTING_WOODLAND_FEATHER, true, "Copper_longtail",
@@ -407,11 +411,11 @@ public enum ResourceType
 
 	ROOFTOP_COURSES(
 		GatheringSkill.AGILITY, "Rooftop Courses", 1, ItemID.GRACE, true, "Rooftop_Agility_Courses",
-		ids(), ids(), "Climb", null
+		ids(), ids(), actions("Climb", "Climb-up", "Climb-on", "Climb-down", "Squeeze-through", "Walk-across", "Swing-on"), null, false, false, null
 	),
 	SPECIALTY_COURSES(
 		GatheringSkill.AGILITY, "Specialty & Guild Courses", 1, ItemID.GRACEFUL_HOOD, true, "Agility_training",
-		ids(), ids(), "Climb", null
+		ids(), ids(), actions("Climb", "Climb-up", "Climb-on", "Climb-down", "Squeeze-through", "Walk-across", "Swing-on"), null, false, false, null
 	),
 	HALLOWED_SEPULCHRE(
 		GatheringSkill.AGILITY, "Hallowed Sepulchre", 52, ItemID.HALLOWED_MARK, true, "Hallowed_Sepulchre",
@@ -450,8 +454,8 @@ public enum ResourceType
 	),
 	BLOOD_AND_SOUL(
 		GatheringSkill.RUNECRAFT, "Blood & Soul Altars", 77, ItemID.BLOODRUNE, true, "Blood_altar",
-		ids(ObjectID.ARCHEUS_ALTAR_BLOOD, ObjectID.ARCHEUS_ALTAR_SOUL),
-		ids(), "Bind", null
+		ids(ObjectID.ARCHEUS_ALTAR_BLOOD, ObjectID.ARCHEUS_ALTAR_SOUL, ObjectID.BLOODTEMPLE_RUINED),
+		ids(), actions("Bind", "Craft-rune"), null, false, false, null
 	),
 
 	FURNACE(
@@ -483,8 +487,10 @@ public enum ResourceType
 	private final String wikiSlug;
 	private final Set<Integer> objectIds;
 	private final Set<Integer> npcIds;
-	@Nullable
-	private final String objectAction;
+	private final Set<String> objectActions;
+	private final Set<String> objectNameTerms;
+	private final boolean requireActionMatch;
+	private final boolean dynamicMultiLoc;
 	@Nullable
 	private final String npcAction;
 
@@ -500,6 +506,38 @@ public enum ResourceType
 		@Nullable String objectAction,
 		@Nullable String npcAction)
 	{
+		this(
+			skill,
+			displayName,
+			requiredLevel,
+			iconItemId,
+			membersOnly,
+			wikiSlug,
+			objectIds,
+			npcIds,
+			objectAction != null ? Collections.singleton(objectAction) : Collections.emptySet(),
+			Collections.emptySet(),
+			false,
+			false,
+			npcAction
+		);
+	}
+
+	ResourceType(
+		GatheringSkill skill,
+		String displayName,
+		int requiredLevel,
+		int iconItemId,
+		boolean membersOnly,
+		String wikiSlug,
+		Set<Integer> objectIds,
+		Set<Integer> npcIds,
+		Set<String> objectActions,
+		@Nullable Set<String> objectNameTerms,
+		boolean requireActionMatch,
+		boolean dynamicMultiLoc,
+		@Nullable String npcAction)
+	{
 		this.skill = skill;
 		this.displayName = displayName;
 		this.requiredLevel = requiredLevel;
@@ -508,8 +546,33 @@ public enum ResourceType
 		this.wikiSlug = wikiSlug;
 		this.objectIds = objectIds;
 		this.npcIds = npcIds;
-		this.objectAction = objectAction;
+		this.objectActions = objectActions != null ? objectActions : Collections.emptySet();
+		this.objectNameTerms = objectNameTerms != null ? objectNameTerms : Collections.emptySet();
+		this.requireActionMatch = requireActionMatch;
+		this.dynamicMultiLoc = dynamicMultiLoc;
 		this.npcAction = npcAction;
+	}
+
+	private static Set<String> actions(String... values)
+	{
+		if (values == null || values.length == 0)
+		{
+			return Collections.emptySet();
+		}
+		Set<String> set = new HashSet<>(values.length * 2);
+		for (String v : values)
+		{
+			if (v != null && !v.isEmpty())
+			{
+				set.add(v.toLowerCase(Locale.ROOT));
+			}
+		}
+		return Collections.unmodifiableSet(set);
+	}
+
+	private static Set<String> terms(String... values)
+	{
+		return actions(values);
 	}
 
 	private static Set<Integer> ids(int... values)
@@ -550,9 +613,47 @@ public enum ResourceType
 		return npcIds.contains(npcId);
 	}
 
+	public boolean matchesObjectActionAndName(@Nullable String[] actions, @Nullable String objectName)
+	{
+		if (objectActions.isEmpty() || actions == null)
+		{
+			return false;
+		}
+		boolean actionMatched = false;
+		for (String action : actions)
+		{
+			if (action != null && objectActions.contains(action.toLowerCase(Locale.ROOT)))
+			{
+				actionMatched = true;
+				break;
+			}
+		}
+		if (!actionMatched)
+		{
+			return false;
+		}
+		if (objectNameTerms.isEmpty())
+		{
+			return true;
+		}
+		if (objectName == null)
+		{
+			return false;
+		}
+		String lowerName = objectName.toLowerCase(Locale.ROOT);
+		for (String term : objectNameTerms)
+		{
+			if (lowerName.contains(term))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public boolean hasHighlightMatcher()
 	{
-		return !objectIds.isEmpty() || !npcIds.isEmpty() || objectAction != null || npcAction != null;
+		return !objectIds.isEmpty() || !npcIds.isEmpty() || !objectActions.isEmpty() || npcAction != null;
 	}
 
 	public String getWikiUrl()

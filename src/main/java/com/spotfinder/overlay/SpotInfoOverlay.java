@@ -4,6 +4,7 @@ import com.spotfinder.SpotFinderConfig;
 import com.spotfinder.SpotFinderPlugin;
 import com.spotfinder.data.BankInfo;
 import com.spotfinder.data.GatheringSpot;
+import com.spotfinder.ranking.SpotRanker;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
@@ -11,6 +12,7 @@ import java.awt.Graphics2D;
 import javax.inject.Inject;
 import net.runelite.api.Client;
 import net.runelite.api.MenuAction;
+import net.runelite.api.NPC;
 import net.runelite.api.Player;
 import net.runelite.api.TileObject;
 import net.runelite.api.coords.WorldPoint;
@@ -95,11 +97,14 @@ public class SpotInfoOverlay extends OverlayPanel
 		widest = addRow(fm, widest, "Distance:", distanceText, distanceColor);
 
 		int visibleNodes = tracker.countVisibleMatchingNodes(spot, config.highlightOnlyNearSpot());
+		String loadedText = config.highlightOnlyNearSpot()
+			? visibleNodes + " / " + spot.getNodeCount() + " nodes"
+			: visibleNodes + " loaded (global)";
 		widest = addRow(
 			fm,
 			widest,
 			"Loaded:",
-			visibleNodes + " / " + spot.getNodeCount() + " nodes",
+			loadedText,
 			visibleNodes > 0 ? config.resourceColor() : Color.LIGHT_GRAY
 		);
 
@@ -119,7 +124,8 @@ public class SpotInfoOverlay extends OverlayPanel
 
 		if (spot.isGuildBoost())
 		{
-			widest = addRow(fm, widest, "Bonus:", "+7 guild boost", GUILD_BOOST_COLOR);
+			String perkText = spot.hasSevenLevelGuildBoost() ? "+7 guild boost" : "Spot perk";
+			widest = addRow(fm, widest, "Bonus:", perkText, GUILD_BOOST_COLOR);
 		}
 
 		if (spot.isWilderness())
@@ -149,10 +155,21 @@ public class SpotInfoOverlay extends OverlayPanel
 	{
 		BankInfo bankInfo = spot.getBank();
 		TileObject spotBank = playerLoc != null ? tracker.findSpotBankObject(spot, playerLoc) : null;
-
+		NPC bankNpc = playerLoc != null ? tracker.findSpotBankNpc(spot, playerLoc) : null;
+		WorldPoint liveBankLoc = null;
 		if (spotBank != null)
 		{
-			int liveDist = playerLoc.distanceTo2D(spotBank.getWorldLocation());
+			liveBankLoc = spotBank.getWorldLocation();
+		}
+		if (bankNpc != null && (liveBankLoc == null
+			|| playerLoc.distanceTo2D(bankNpc.getWorldLocation()) < playerLoc.distanceTo2D(liveBankLoc)))
+		{
+			liveBankLoc = bankNpc.getWorldLocation();
+		}
+
+		if (liveBankLoc != null)
+		{
+			int liveDist = playerLoc.distanceTo2D(liveBankLoc);
 			String bankLabel = (bankInfo != null && bankInfo.hasBanking())
 				? liveDist + "t (" + bankInfo.getName() + ")"
 				: liveDist + "t (Nearby Bank)";
@@ -178,8 +195,8 @@ public class SpotInfoOverlay extends OverlayPanel
 		{
 			return "Floor " + target.getPlane();
 		}
-		boolean playerUnderground = playerLoc.getY() >= 4500;
-		boolean spotUnderground = target.getY() >= 4500;
+		boolean playerUnderground = SpotRanker.isUnderground(playerLoc);
+		boolean spotUnderground = SpotRanker.isUnderground(target);
 		if (playerUnderground != spotUnderground)
 		{
 			return spotUnderground ? "Underground" : "Surface";

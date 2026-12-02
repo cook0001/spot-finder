@@ -276,6 +276,22 @@ public class SpotSceneOverlay extends Overlay
 		int bankOutlineWidth = routingToBank ? Math.min(5, config.outlineWidth() + 1) : config.outlineWidth();
 
 		TileObject bankObj = tracker.findSpotBankObject(spot, playerLoc);
+		NPC bankNpc = tracker.findSpotBankNpc(spot, playerLoc);
+		boolean useNpc = bankNpc != null && (bankObj == null
+			|| playerLoc.distanceTo2D(bankNpc.getWorldLocation()) < playerLoc.distanceTo2D(bankObj.getWorldLocation()));
+
+		if (useNpc)
+		{
+			modelOutlineRenderer.drawOutline(bankNpc, bankOutlineWidth, bankColor, config.outlineFeather());
+			Polygon poly = bankNpc.getCanvasTilePoly();
+			if (poly != null)
+			{
+				OverlayUtil.renderPolygon(graphics, poly, bankColor, bankFill, stroke);
+			}
+			renderBankDistanceLabel(graphics, spot, playerLoc, bankNpc.getWorldLocation(), bankNpc.getLocalLocation(), routingToBank, bankColor);
+			return;
+		}
+
 		if (bankObj != null)
 		{
 			modelOutlineRenderer.drawOutline(bankObj, bankOutlineWidth, bankColor, config.outlineFeather());
@@ -284,19 +300,7 @@ public class SpotSceneOverlay extends Overlay
 			{
 				OverlayUtil.renderPolygon(graphics, poly, bankColor, bankFill, stroke);
 			}
-
-			if (config.showBankDistanceLabel() || routingToBank)
-			{
-				int dist = playerLoc.distanceTo2D(bankObj.getWorldLocation());
-				BankInfo bankInfo = spot.getBank();
-				String prefix = (bankInfo != null && bankInfo.hasBanking()) ? bankInfo.getType().getDisplayName() : "Bank";
-				String label = (routingToBank ? "Target: " : "") + prefix + " (" + dist + "t)";
-				Point textLoc = Perspective.getCanvasTextLocation(client, graphics, bankObj.getLocalLocation(), label, 40);
-				if (textLoc != null)
-				{
-					OverlayUtil.renderTextLocation(graphics, textLoc, label, bankColor);
-				}
-			}
+			renderBankDistanceLabel(graphics, spot, playerLoc, bankObj.getWorldLocation(), bankObj.getLocalLocation(), routingToBank, bankColor);
 			return;
 		}
 
@@ -323,6 +327,30 @@ public class SpotSceneOverlay extends Overlay
 					}
 				}
 			}
+		}
+	}
+
+	private void renderBankDistanceLabel(
+		Graphics2D graphics,
+		GatheringSpot spot,
+		WorldPoint playerLoc,
+		WorldPoint bankLoc,
+		LocalPoint bankLocal,
+		boolean routingToBank,
+		Color bankColor)
+	{
+		if (!config.showBankDistanceLabel() && !routingToBank)
+		{
+			return;
+		}
+		int dist = playerLoc.distanceTo2D(bankLoc);
+		BankInfo bankInfo = spot.getBank();
+		String prefix = (bankInfo != null && bankInfo.hasBanking()) ? bankInfo.getType().getDisplayName() : "Bank";
+		String label = (routingToBank ? "Target: " : "") + prefix + " (" + dist + "t)";
+		Point textLoc = Perspective.getCanvasTextLocation(client, graphics, bankLocal, label, 40);
+		if (textLoc != null)
+		{
+			OverlayUtil.renderTextLocation(graphics, textLoc, label, bankColor);
 		}
 	}
 
