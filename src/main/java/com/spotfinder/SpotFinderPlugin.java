@@ -15,8 +15,6 @@ import com.spotfinder.ui.SpotFinderPanel;
 import java.awt.image.BufferedImage;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
@@ -118,7 +116,7 @@ public class SpotFinderPlugin extends Plugin
 	private WorldPoint lastSnapshotLocation;
 
 	@Override
-	protected void startUp()
+	protected void startUp() throws Exception
 	{
 		running = true;
 		routeManager.refreshShortestPathAvailability();
@@ -145,7 +143,7 @@ public class SpotFinderPlugin extends Plugin
 		log.debug("Spot Finder started");
 	}
 
-	private SpotFinderPanel createPanelOnEdt()
+	private SpotFinderPanel createPanelOnEdt() throws Exception
 	{
 		if (SwingUtilities.isEventDispatchThread())
 		{
@@ -159,38 +157,17 @@ public class SpotFinderPlugin extends Plugin
 				this::requestAccountRefresh
 			);
 		}
-		CompletableFuture<SpotFinderPanel> future = new CompletableFuture<>();
-		SwingUtilities.invokeLater(() -> {
-			try
-			{
-				future.complete(new SpotFinderPanel(
-					config,
-					configManager,
-					skillIconManager,
-					itemManager,
-					this::handleSelectSpot,
-					this::clearActiveSpot,
-					this::requestAccountRefresh
-				));
-			}
-			catch (Throwable t)
-			{
-				future.completeExceptionally(t);
-			}
-		});
-		try
-		{
-			return future.get();
-		}
-		catch (InterruptedException ex)
-		{
-			Thread.currentThread().interrupt();
-			throw new IllegalStateException("Interrupted creating SpotFinderPanel", ex);
-		}
-		catch (ExecutionException ex)
-		{
-			throw new IllegalStateException("Failed creating SpotFinderPanel", ex.getCause());
-		}
+		final SpotFinderPanel[] holder = new SpotFinderPanel[1];
+		SwingUtilities.invokeAndWait(() -> holder[0] = new SpotFinderPanel(
+			config,
+			configManager,
+			skillIconManager,
+			itemManager,
+			this::handleSelectSpot,
+			this::clearActiveSpot,
+			this::requestAccountRefresh
+		));
+		return holder[0];
 	}
 
 	@Override
