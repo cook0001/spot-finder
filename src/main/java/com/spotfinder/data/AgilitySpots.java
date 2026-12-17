@@ -107,6 +107,7 @@ final class AgilitySpots
 					.extraNote("Kandarin Hard Diary moves Camelot teleport right to the course start")
 					.build())
 				.guildBoost(true)
+				.perkLabel("Kandarin Hard tp")
 				.tip("Lv 60 Agility; top mid-game rooftop XP + Marks of Grace with Kandarin Hard bank teleport.")
 				.build(),
 			GatheringSpot.builder()
@@ -148,6 +149,7 @@ final class AgilitySpots
 					.extraNote("Ardougne Elite Diary increases Marks of Grace by 25%")
 					.build())
 				.guildBoost(true)
+				.perkLabel("Ardy Elite +25% marks")
 				.tip("Lv 90 Agility; best rooftop XP/hr and zero fail rate at 96+ Agility.")
 				.build(),
 
@@ -247,6 +249,7 @@ final class AgilitySpots
 					.quest(Quest.SONG_OF_THE_ELVES)
 					.build())
 				.guildBoost(true)
+				.perkLabel("Crystal shards")
 				.ironmanHighlight(true)
 				.tip("Lv 75 Agility; fast XP + Crystal Shards through portals, right next to bank.")
 				.build(),
@@ -268,6 +271,7 @@ final class AgilitySpots
 					.extraNote("Unlocks Floor 2 at 62, Floor 3 at 72, Floor 4 at 82, Floor 5 at 92")
 					.build())
 				.guildBoost(true)
+				.perkLabel("Top XP & loot")
 				.ironmanHighlight(true)
 				.tip("Best Agility XP/hr in OSRS plus Ring of Endurance, Ranarr seeds, and prayer/rune loot.")
 				.build()

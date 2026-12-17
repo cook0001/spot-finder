@@ -34,17 +34,40 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Validate Plugin Hub metadata and icon
+      - name: Validate Plugin Hub metadata, icon, and restricted APIs
         run: |
           set -euo pipefail
           test -f runelite-plugin.properties
           test -f icon.png
-          for key in displayName author description tags version plugins; do
+          for key in displayName author description tags version plugins build; do
             if ! grep -Eq "^${key}=.+" runelite-plugin.properties; then
               echo "::error::Missing or empty '${key}' in runelite-plugin.properties"
               exit 1
             fi
           done
+          if grep -rnE "java\.lang\.reflect|setAccessible|(^|[^[:alnum:]_])Thread\.|ProcessBuilder|Runtime\.getRuntime|java\.awt\.Desktop|sun\.misc\.Unsafe|ObjectID1|WidgetInfo|WidgetID|com\.example|hopToWorld|setCanSendPackets|new OkHttpClient|new Gson\(" src/main; then
+            echo "::error::Restricted API or disallowed pattern found in src/main"
+            exit 1
+          fi
 
-      - name: Run tests and build plugin JAR
-        run: ./gradlew test jar --no-daemon
+      - name: Run clean tests and build plugin JAR
+        run: ./gradlew clean test jar --no-daemon
+
+      - name: Verify standard JAR contents
+        run: |
+          set -euo pipefail
+          JAR=$(ls build/libs/*.jar | grep -v -- '-all\.jar$' | head -n 1)
+          test -n "$JAR"
+          if jar tf "$JAR" | grep -q "META-INF/services/net.runelite.client.plugins.Plugin"; then
+            echo "::error::Standard plugin JAR must not bundle Plugin service file"
+            exit 1
+          fi
+
+      - name: Upload plugin JAR artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: spot-finder-jar
+          path: |
+            build/libs/*.jar
+            !build/libs/*-all.jar
+          retention-days: 3

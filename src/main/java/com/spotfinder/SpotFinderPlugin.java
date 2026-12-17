@@ -13,6 +13,7 @@ import com.spotfinder.overlay.SpotSceneOverlay;
 import com.spotfinder.ranking.SortMode;
 import com.spotfinder.ui.SpotFinderPanel;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import javax.inject.Inject;
@@ -24,10 +25,14 @@ import net.runelite.api.GameState;
 import net.runelite.api.Player;
 import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
+import net.runelite.api.events.DecorativeObjectDespawned;
+import net.runelite.api.events.DecorativeObjectSpawned;
 import net.runelite.api.events.GameObjectDespawned;
 import net.runelite.api.events.GameObjectSpawned;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.GroundObjectDespawned;
+import net.runelite.api.events.GroundObjectSpawned;
 import net.runelite.api.events.NpcDespawned;
 import net.runelite.api.events.NpcSpawned;
 import net.runelite.api.events.StatChanged;
@@ -59,6 +64,21 @@ public class SpotFinderPlugin extends Plugin
 {
 	private static final int DISTANCE_REFRESH_THRESHOLD_TILES = 8;
 	private static final Set<Integer> TRACKED_VARBITS = new HashSet<>();
+	private static final Set<String> NAVIGATION_CONFIG_KEYS = new HashSet<>(Arrays.asList(
+		"routeWithShortestPath",
+		"showWorldMapPin",
+		"showHintArrow"
+	));
+	private static final Set<String> PANEL_CONFIG_KEYS = new HashSet<>(Arrays.asList(
+		SpotFinderConfig.KEY_HIGHLIGHT_ONLY_NEAR_SPOT,
+		"routeWithShortestPath",
+		"accountMode",
+		"showBoostableSpots",
+		"includeBoostableInUnlocked",
+		"defaultSortMode",
+		"hideLockedByDefault",
+		"includeWildernessByDefault"
+	));
 
 	static
 	{
@@ -113,6 +133,7 @@ public class SpotFinderPlugin extends Plugin
 
 	private volatile boolean running;
 	private boolean accountRefreshNeeded;
+	private AccountSnapshot lastSnapshot;
 	private WorldPoint lastSnapshotLocation;
 
 	@Override
@@ -186,6 +207,7 @@ public class SpotFinderPlugin extends Plugin
 		routeManager.shutDown();
 		clientThread.invokeLater(sceneTracker::clear);
 		panel = null;
+		lastSnapshot = null;
 		lastSnapshotLocation = null;
 		accountRefreshNeeded = false;
 
@@ -204,11 +226,13 @@ public class SpotFinderPlugin extends Plugin
 		GameState state = event.getGameState();
 		if (state == GameState.LOADING || state == GameState.HOPPING || state == GameState.LOGIN_SCREEN)
 		{
-			sceneTracker.clear();
+			// Preserve activeResource so newly loaded regions/worlds keep highlighting automatically.
+			sceneTracker.clearScene();
 		}
 
 		if (state == GameState.LOGIN_SCREEN)
 		{
+			lastSnapshot = null;
 			lastSnapshotLocation = null;
 			accountRefreshNeeded = false;
 			if (panel != null)
@@ -225,7 +249,14 @@ public class SpotFinderPlugin extends Plugin
 	@Subscribe
 	public void onStatChanged(StatChanged event)
 	{
-		accountRefreshNeeded = true;
+		if (event.getSkill() == null || "Overall".equalsIgnoreCase(event.getSkill().getName()))
+		{
+			return;
+		}
+		if (lastSnapshot == null || event.getLevel() != lastSnapshot.getSkillLevel(event.getSkill()))
+		{
+			accountRefreshNeeded = true;
+		}
 	}
 
 	@Subscribe
@@ -277,7 +308,7 @@ public class SpotFinderPlugin extends Plugin
 		if (accountRefreshNeeded)
 		{
 			accountRefreshNeeded = false;
-			refreshAccountSnapshotNow();
+			refreshAccountSnapshotNow(false);
 		}
 	}
 
@@ -303,6 +334,30 @@ public class SpotFinderPlugin extends Plugin
 	public void onWallObjectDespawned(WallObjectDespawned event)
 	{
 		sceneTracker.onTileObjectDespawned(event.getWallObject());
+	}
+
+	@Subscribe
+	public void onGroundObjectSpawned(GroundObjectSpawned event)
+	{
+		sceneTracker.onTileObjectSpawned(event.getGroundObject());
+	}
+
+	@Subscribe
+	public void onGroundObjectDespawned(GroundObjectDespawned event)
+	{
+		sceneTracker.onTileObjectDespawned(event.getGroundObject());
+	}
+
+	@Subscribe
+	public void onDecorativeObjectSpawned(DecorativeObjectSpawned event)
+	{
+		sceneTracker.onTileObjectSpawned(event.getDecorativeObject());
+	}
+
+	@Subscribe
+	public void onDecorativeObjectDespawned(DecorativeObjectDespawned event)
+	{
+		sceneTracker.onTileObjectDespawned(event.getDecorativeObject());
 	}
 
 	@Subscribe
@@ -344,12 +399,31 @@ public class SpotFinderPlugin extends Plugin
 		{
 			return;
 		}
-		routeManager.onConfigUpdated();
-		SpotFinderPanel targetPanel = panel;
-		if (targetPanel != null)
+		if (key == null || NAVIGATION_CONFIG_KEYS.contains(key))
 		{
-			targetPanel.onConfigUpdated();
+			routeManager.onConfigUpdated();
 		}
+		if (key == null || PANEL_CONFIG_KEYS.contains(key))
+		{
+			SpotFinderPanel targetPanel = panel;
+			if (targetPanel != null)
+			{
+				targetPanel.onConfigUpdated();
+			}
+		}
+	}
+
+	public void toggleBankRoute()
+	{
+		GatheringSpot spot = routeManager.getActiveSpot();
+		if (spot == null || !spot.getBank().hasBanking())
+		{
+			return;
+		}
+		SpotRouteManager.RouteDestination next = routeManager.getRouteDestination() == SpotRouteManager.RouteDestination.BANK
+			? SpotRouteManager.RouteDestination.SPOT
+			: SpotRouteManager.RouteDestination.BANK;
+		handleSelectSpot(spot, next);
 	}
 
 	private void handleSelectSpot(GatheringSpot spot, SpotRouteManager.RouteDestination destination)
@@ -389,19 +463,24 @@ public class SpotFinderPlugin extends Plugin
 		clientThread.invokeLater(() -> {
 			if (running)
 			{
-				refreshAccountSnapshotNow();
+				refreshAccountSnapshotNow(true);
 			}
 		});
 	}
 
-	private void refreshAccountSnapshotNow()
+	private void refreshAccountSnapshotNow(boolean forcePanelUpdate)
 	{
 		AccountSnapshot snapshot = AccountSnapshot.fromClient(client, SpotCatalog.getTrackedQuests());
+		boolean changed = !snapshot.equals(lastSnapshot);
+		lastSnapshot = snapshot;
 		lastSnapshotLocation = snapshot.getPlayerLocation();
-		SpotFinderPanel targetPanel = panel;
-		if (targetPanel != null)
+		if (forcePanelUpdate || changed)
 		{
-			targetPanel.updateAccountState(snapshot);
+			SpotFinderPanel targetPanel = panel;
+			if (targetPanel != null)
+			{
+				targetPanel.updateAccountState(snapshot);
+			}
 		}
 	}
 }

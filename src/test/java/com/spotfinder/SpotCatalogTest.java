@@ -50,7 +50,7 @@ public class SpotCatalogTest
 	public void allCatalogSpotsHaveValidCoordinatesAndBankMetadata()
 	{
 		List<GatheringSpot> allSpots = SpotCatalog.getAllSpots();
-		assertTrue("Expected expanded multi-category spot catalog", allSpots.size() >= 130);
+		assertTrue("Expected expanded multi-category spot catalog", allSpots.size() >= 145);
 
 		for (GatheringSpot spot : allSpots)
 		{
@@ -61,6 +61,12 @@ public class SpotCatalogTest
 			assertNotNull("Null location for " + spot.getId(), spot.getLocation());
 			assertNotNull("Null tip for " + spot.getId(), spot.getTip());
 			assertFalse("Blank tip for " + spot.getId(), spot.getTip().trim().isEmpty());
+			assertFalse("Em-dash in tip for " + spot.getId(), spot.getTip().contains("\u2014"));
+			if (spot.getRequirements() != null && spot.getRequirements().getExtraNote() != null)
+			{
+				assertFalse("Em-dash in extraNote for " + spot.getId(),
+					spot.getRequirements().getExtraNote().contains("\u2014"));
+			}
 			assertTrue("Node count must be positive for " + spot.getId(), spot.getNodeCount() > 0);
 			assertTrue("Highlight radius must be positive for " + spot.getId(), spot.getHighlightRadius() > 0);
 

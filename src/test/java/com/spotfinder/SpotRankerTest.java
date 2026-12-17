@@ -22,6 +22,7 @@ import java.util.Set;
 import net.runelite.api.Quest;
 import net.runelite.api.Skill;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.gameval.ObjectID;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
@@ -449,8 +450,11 @@ public class SpotRankerTest
 			.build();
 
 		GatheringSpot craftingSilver = SpotCatalog.findById("mine-silver-crafting-guild").orElseThrow();
+		EvaluatedSpot f2pCraftingEval = SpotRanker.evaluate(craftingSilver, f2p99Craft);
 		assertFalse("Crafting Guild bank chest is members-only on F2P worlds even at 99 Crafting",
-			SpotRanker.evaluate(craftingSilver, f2p99Craft).isBankUnlocked());
+			f2pCraftingEval.isBankUnlocked());
+		assertEquals("F2P bank lock reason must cite Members world",
+			"Members world", f2pCraftingEval.getBankLockReason());
 
 		AccountSnapshot p2p = AccountSnapshot.builder()
 			.loggedIn(true)
@@ -487,16 +491,96 @@ public class SpotRankerTest
 			UnlockStatus.LOCKED, SpotRanker.evaluate(farmerGuild, p2p).getUnlockStatus());
 
 		GatheringSpot jerboa = SpotCatalog.findById("hunt-jerboa-hunter-guild").orElseThrow();
-		assertFalse("39 Hunter cannot use Hunter Guild bank (requires 46)",
+		assertTrue("Hunter Guild bank chest is usable on P2P worlds without 46 Hunter",
 			SpotRanker.evaluate(jerboa, p2p).isBankUnlocked());
+		assertFalse("Hunter Guild bank chest is locked on F2P worlds",
+			SpotRanker.evaluate(jerboa, f2p99Craft).isBankUnlocked());
 
 		assertEquals(ResourceType.FURNACE,
 			SpotRanker.recommendBestResource(GatheringSkill.STATIONS, p2p, RankOptions.builder().build()));
 		assertEquals(ResourceType.ROOFTOP_COURSES,
 			SpotRanker.recommendBestResource(GatheringSkill.AGILITY, p2p, RankOptions.builder().build()));
+		assertEquals(10, ResourceType.ROOFTOP_COURSES.getRequiredLevel());
 
+		assertTrue(ResourceType.SULLIUSCEP.isDynamicMultiLoc());
 		assertTrue(ResourceType.REDWOOD_TREE.matchesObjectActionAndName(new String[]{"Chop down"}, "Redwood tree"));
 		assertTrue(ResourceType.ROOFTOP_COURSES.matchesObjectActionAndName(new String[]{"Squeeze-through"}, "Obstacle pipe"));
+		assertTrue(ResourceType.ROOFTOP_COURSES.matchesObjectActionAndName(new String[]{"Jump"}, "Gap"));
 		assertTrue(ResourceType.BLOOD_AND_SOUL.matchesObjectActionAndName(new String[]{"Craft-rune"}, "Altar"));
+		assertTrue(ResourceType.BLOOD_AND_SOUL.matchesObjectId(ObjectID.BLOOD_ALTAR));
+		assertTrue(ResourceType.OURANIA_AND_GOTR.matchesObjectId(ObjectID.GOTR_PORTAL_BLOOD));
+		assertTrue(ResourceType.OURANIA_AND_GOTR.matchesObjectId(ObjectID.RC_ZMI_DUNGEON_CRACKED_CENTER_ALTAR));
+		assertTrue(ResourceType.TECU_SALAMANDER.matchesObjectId(ObjectID.HUNTING_SAPLING_UP_MOUNTAIN));
+		assertTrue(ResourceType.COOKING_RANGE.matchesObjectId(ObjectID.FIRE_COOK));
+		assertTrue(ResourceType.HALLOWED_SEPULCHRE.matchesObjectId(ObjectID.SEPULCHRE_OW_ENTRANCE));
+	}
+
+	@Test
+	public void sailingSpotsNonBoostableMooringZanarisAndMiningGuildCoordinatesHold()
+	{
+		GatheringSpot cosmicZanaris = SpotCatalog.findById("rc-altar-cosmic").orElseThrow();
+		assertTrue("Zanaris must be isolated from mainland surface distance",
+			SpotRanker.isUnderground(cosmicZanaris.getLocation()));
+
+		GatheringSpot grimstoneRunite = SpotCatalog.findById("mine-runite-grimstone").orElseThrow();
+		assertFalse("Grimstone island surface must not be treated as underground",
+			SpotRanker.isUnderground(grimstoneRunite.getLocation()));
+
+		GatheringSpot miningGuildRunite = SpotCatalog.findById("mine-runite-mining-guild").orElseThrow();
+		assertTrue("Mining Guild runite rock 1 must be well within highlight radius",
+			SceneResourceTracker.isNodeInScope(new WorldPoint(3056, 9721, 0), 0, miningGuildRunite, true));
+		assertTrue("Mining Guild runite rock 2 must be well within highlight radius",
+			SceneResourceTracker.isNodeInScope(new WorldPoint(3054, 9725, 0), 0, miningGuildRunite, true));
+
+		GatheringSpot hosidiusKitchen = SpotCatalog.findById("station-cook-hosidius").orElseThrow();
+		assertEquals("-5% burn rate", hosidiusKitchen.getEffectivePerkLabel());
+
+		GatheringSpot rosewood = SpotCatalog.findById("wc-rosewood-drumstick").orElseThrow();
+
+		Map<Skill, Integer> lowSailingLevels = new EnumMap<>(Skill.class);
+		lowSailingLevels.put(Skill.WOODCUTTING, 92);
+		lowSailingLevels.put(Skill.SAILING, 76);
+		AccountSnapshot lowSailing = AccountSnapshot.builder()
+			.loggedIn(true)
+			.membersWorld(true)
+			.skillLevels(lowSailingLevels)
+			.completedQuests(Collections.emptySet())
+			.completedDiaries(Collections.emptySet())
+			.build();
+		assertEquals("Unboostable 79 Sailing mooring gate must stay LOCKED at 76 Sailing",
+			UnlockStatus.LOCKED, SpotRanker.evaluate(rosewood, lowSailing).getUnlockStatus());
+
+		Map<Skill, Integer> boostableWcLevels = new EnumMap<>(Skill.class);
+		boostableWcLevels.put(Skill.WOODCUTTING, 89);
+		boostableWcLevels.put(Skill.SAILING, 79);
+		AccountSnapshot boostableWc = AccountSnapshot.builder()
+			.loggedIn(true)
+			.membersWorld(true)
+			.skillLevels(boostableWcLevels)
+			.completedQuests(Collections.emptySet())
+			.completedDiaries(Collections.emptySet())
+			.build();
+		EvaluatedSpot boostableRosewood = SpotRanker.evaluate(rosewood, boostableWc);
+		assertEquals("89 WC with 79 Sailing met should be BOOSTABLE (+3) for Rosewood",
+			UnlockStatus.BOOSTABLE, boostableRosewood.getUnlockStatus());
+		assertEquals(3, boostableRosewood.getMaxBoostNeeded());
+
+		Map<Skill, Integer> unlockedLevels = new EnumMap<>(Skill.class);
+		unlockedLevels.put(Skill.WOODCUTTING, 92);
+		unlockedLevels.put(Skill.SAILING, 79);
+		AccountSnapshot unlockedRosewood = AccountSnapshot.builder()
+			.loggedIn(true)
+			.membersWorld(true)
+			.skillLevels(unlockedLevels)
+			.completedQuests(Collections.emptySet())
+			.completedDiaries(Collections.emptySet())
+			.build();
+		assertTrue("92 WC and 79 Sailing unlocks Drumstick Isle Rosewood",
+			SpotRanker.evaluate(rosewood, unlockedRosewood).isUnlocked());
+
+		GatheringSpot sacredGrove = SpotCatalog.findById("wc-camphor-sacred-grove").orElseThrow();
+		assertTrue("The Red Reef quest must be tracked by SpotCatalog",
+			SpotCatalog.getTrackedQuests().contains(Quest.THE_RED_REEF));
+		assertEquals(UnlockStatus.LOCKED, SpotRanker.evaluate(sacredGrove, unlockedRosewood).getUnlockStatus());
 	}
 }

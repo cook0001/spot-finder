@@ -51,6 +51,7 @@ public class SpotInfoOverlay extends OverlayPanel
 		this.tracker = tracker;
 
 		setPosition(OverlayPosition.TOP_LEFT);
+		addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Toggle Bank / Spot", "Spot Finder", e -> plugin.toggleBankRoute());
 		addMenuEntry(MenuAction.RUNELITE_OVERLAY, "Deselect", "Spot Finder", e -> plugin.clearActiveSpot());
 	}
 
@@ -122,9 +123,9 @@ public class SpotInfoOverlay extends OverlayPanel
 			);
 		}
 
-		if (spot.isGuildBoost())
+		String perkText = spot.getEffectivePerkLabel();
+		if (perkText != null)
 		{
-			String perkText = spot.hasSevenLevelGuildBoost() ? "+7 guild boost" : "Spot perk";
 			widest = addRow(fm, widest, "Bonus:", perkText, GUILD_BOOST_COLOR);
 		}
 

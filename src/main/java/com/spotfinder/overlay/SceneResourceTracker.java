@@ -13,8 +13,10 @@ import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
+import net.runelite.api.DecorativeObject;
 import net.runelite.api.GameObject;
 import net.runelite.api.GameState;
+import net.runelite.api.GroundObject;
 import net.runelite.api.NPC;
 import net.runelite.api.NPCComposition;
 import net.runelite.api.ObjectComposition;
@@ -69,14 +71,23 @@ public class SceneResourceTracker
 		return trackedBanksView;
 	}
 
-	public void clear()
+	/**
+	 * Clears scene entity caches while preserving {@code activeResource} so newly loaded
+	 * tiles after teleports, chunk transitions, or world hops continue tracking automatically.
+	 */
+	public void clearScene()
 	{
-		activeResource = null;
 		trackedResources.clear();
 		trackedNpcs.clear();
 		trackedBanks.clear();
 		trackedBankNpcs.clear();
 		trackedMultiLocs.clear();
+	}
+
+	public void clear()
+	{
+		activeResource = null;
+		clearScene();
 	}
 
 	/**
@@ -149,6 +160,16 @@ public class SceneResourceTracker
 							if (wall != null)
 							{
 								considerTileObject(wall, needBankScan);
+							}
+							GroundObject ground = tile.getGroundObject();
+							if (ground != null)
+							{
+								considerTileObject(ground, needBankScan);
+							}
+							DecorativeObject decorative = tile.getDecorativeObject();
+							if (decorative != null)
+							{
+								considerTileObject(decorative, needBankScan);
 							}
 						}
 					}
@@ -363,15 +384,18 @@ public class SceneResourceTracker
 
 	private void considerTileObject(TileObject obj, boolean checkBank)
 	{
+		ResourceType resource = activeResource;
 		ObjectComposition baseComp = client.getObjectDefinition(obj.getId());
 		ObjectComposition resolvedComp = baseComp;
 		if (baseComp != null && baseComp.getImpostorIds() != null)
 		{
-			trackedMultiLocs.add(obj);
+			if (resource != null && resource.isDynamicMultiLoc())
+			{
+				trackedMultiLocs.add(obj);
+			}
 			resolvedComp = baseComp.getImpostor();
 		}
 
-		ResourceType resource = activeResource;
 		if (resource != null && matchesResourceObject(resource, obj.getId(), resolvedComp))
 		{
 			trackedResources.add(obj);

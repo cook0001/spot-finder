@@ -17,12 +17,10 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Image;
-import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -59,6 +57,7 @@ import net.runelite.client.config.ConfigManager;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
 import net.runelite.client.ui.components.IconTextField;
@@ -77,6 +76,8 @@ public class SpotFinderPanel extends PluginPanel
 	private static final Color ACCENT_TEAL = new Color(0, 204, 156);
 	private static final Color ACCENT_TEAL_TEXT = new Color(110, 240, 204);
 	private static final Color BANK_GOLD = new Color(245, 192, 72);
+	private static final Color BOOSTABLE_TEXT = new Color(248, 214, 126);
+	private static final Color FAV_ON_BG = new Color(72, 58, 24);
 	private static final Color TAB_BG = new Color(50, 52, 56);
 	private static final Color TAB_ACTIVE_BG = new Color(64, 68, 74);
 	private static final Color TAB_BORDER = new Color(68, 70, 76);
@@ -115,6 +116,7 @@ public class SpotFinderPanel extends PluginPanel
 	private final JButton f2pOnlyBtn = new JButton("F2P");
 	private final JButton wildyBtn = new JButton("Wildy");
 	private final JButton globalBtn = new JButton("Global");
+	private final JButton favsOnlyBtn = new JButton(SpotCardPanel.STAR_OUTLINE);
 
 	private final JPanel activeBanner = new JPanel();
 	private final JTextArea activeBannerText = SpotCardPanel.createWrappedText("", FontManager.getRunescapeSmallFont(), Color.WHITE);
@@ -122,7 +124,8 @@ public class SpotFinderPanel extends PluginPanel
 	private final JButton activeBankBtn = SpotCardPanel.createActionButton("Bank", BTN_BG, BTN_HOVER_BG, BANK_GOLD, BTN_BORDER);
 
 	private final JLabel resultCountLabel = new JLabel();
-	private final JPanel spotListPanel = new JPanel(new GridBagLayout());
+	private final JPanel spotListPanel = new JPanel(new DynamicGridLayout(0, 1, 0, 6));
+	private JScrollPane resultsScrollPane;
 
 	private GatheringSkill selectedSkill = GatheringSkill.WOODCUTTING;
 	private volatile SortMode selectedSortMode = SortMode.BEST_OVERALL;
@@ -130,6 +133,8 @@ public class SpotFinderPanel extends PluginPanel
 	private boolean f2pOnly;
 	private boolean includeWilderness;
 	private boolean globalHighlight;
+	private boolean favoritesOnly;
+	private String lastListContext = "";
 	private AccountSnapshot accountSnapshot = AccountSnapshot.LOGGED_OUT;
 	private GatheringSpot activeSpot;
 	private SpotRouteManager.RouteDestination activeDestination = SpotRouteManager.RouteDestination.SPOT;
@@ -161,7 +166,8 @@ public class SpotFinderPanel extends PluginPanel
 		ResourceType restoredResource = loadPersistedState();
 
 		add(buildControlsPanel(), BorderLayout.NORTH);
-		add(buildResultsScrollPane(), BorderLayout.CENTER);
+		resultsScrollPane = buildResultsScrollPane();
+		add(resultsScrollPane, BorderLayout.CENTER);
 
 		populateResourceCombo(selectedSkill, restoredResource);
 		rebuildSpotList();
@@ -264,8 +270,20 @@ public class SpotFinderPanel extends PluginPanel
 		title.setForeground(Color.WHITE);
 		titleRow.add(title, BorderLayout.WEST);
 
-		JPanel headerBtns = new JPanel(new GridLayout(1, 2, 4, 0));
+		JPanel headerBtns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 0));
 		headerBtns.setOpaque(false);
+
+		favsOnlyBtn.setOpaque(true);
+		favsOnlyBtn.setFocusPainted(false);
+		favsOnlyBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+		favsOnlyBtn.setToolTipText("Show only starred favorite spots across all skills");
+		favsOnlyBtn.addActionListener(e -> {
+			favoritesOnly = !favoritesOnly;
+			updateFavoritesButtonStyle();
+			rebuildSpotList();
+		});
+		updateFavoritesButtonStyle();
+		headerBtns.add(favsOnlyBtn);
 
 		JButton bestBtn = SpotCardPanel.createActionButton("Best Lv", BTN_BG, BTN_HOVER_BG, ACCENT_TEAL_TEXT, BTN_BORDER);
 		bestBtn.setToolTipText("Jump to the highest-level resource you can gather in this skill");
@@ -327,22 +345,36 @@ public class SpotFinderPanel extends PluginPanel
 			@Override
 			public void insertUpdate(DocumentEvent e)
 			{
-				rebuildSpotList();
+				if (!updatingControls)
+				{
+					rebuildSpotList();
+				}
 			}
 
 			@Override
 			public void removeUpdate(DocumentEvent e)
 			{
-				rebuildSpotList();
+				if (!updatingControls)
+				{
+					rebuildSpotList();
+				}
 			}
 
 			@Override
 			public void changedUpdate(DocumentEvent e)
 			{
+				if (!updatingControls)
+				{
+					rebuildSpotList();
+				}
+			}
+		});
+		searchField.addClearListener(() -> {
+			if (!updatingControls)
+			{
 				rebuildSpotList();
 			}
 		});
-		searchField.addClearListener(this::rebuildSpotList);
 		container.add(searchField);
 		container.add(Box.createVerticalStrut(6));
 
@@ -352,6 +384,7 @@ public class SpotFinderPanel extends PluginPanel
 		resourceCombo.addActionListener(e -> {
 			if (!updatingControls)
 			{
+				clearSearchAndFavoritesQuietly();
 				ResourceType selected = (ResourceType) resourceCombo.getSelectedItem();
 				if (selected != null)
 				{
@@ -433,12 +466,8 @@ public class SpotFinderPanel extends PluginPanel
 		activeBanner.setAlignmentX(LEFT_ALIGNMENT);
 		activeBanner.setVisible(false);
 
-		JPanel bannerTextStack = new JPanel();
-		bannerTextStack.setLayout(new BoxLayout(bannerTextStack, BoxLayout.Y_AXIS));
+		JPanel bannerTextStack = new JPanel(new DynamicGridLayout(0, 1, 0, 2));
 		bannerTextStack.setOpaque(false);
-		activeBannerText.setAlignmentX(LEFT_ALIGNMENT);
-		activeRouteHint.setAlignmentX(LEFT_ALIGNMENT);
-		activeRouteHint.setBorder(new EmptyBorder(3, 0, 0, 0));
 		bannerTextStack.add(activeBannerText);
 		bannerTextStack.add(activeRouteHint);
 		activeBanner.add(bannerTextStack, BorderLayout.CENTER);
@@ -493,6 +522,7 @@ public class SpotFinderPanel extends PluginPanel
 		JScrollPane scroll = new JScrollPane(viewportPanel);
 		scroll.setBorder(BorderFactory.createEmptyBorder());
 		scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+		scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
 		scroll.getVerticalScrollBar().setUnitIncrement(16);
 		scroll.setBackground(ColorScheme.DARK_GRAY_COLOR);
 		scroll.getViewport().setBackground(ColorScheme.DARK_GRAY_COLOR);
@@ -529,8 +559,35 @@ public class SpotFinderPanel extends PluginPanel
 		));
 	}
 
+	private void updateFavoritesButtonStyle()
+	{
+		favsOnlyBtn.setIcon(favoritesOnly ? SpotCardPanel.STAR_FILLED : SpotCardPanel.STAR_OUTLINE);
+		favsOnlyBtn.setBackground(favoritesOnly ? FAV_ON_BG : BTN_BG);
+		favsOnlyBtn.setBorder(new CompoundBorder(
+			new LineBorder(favoritesOnly ? BANK_GOLD : BTN_BORDER, 1),
+			new EmptyBorder(3, 5, 3, 5)
+		));
+	}
+
+	private void clearSearchAndFavoritesQuietly()
+	{
+		if (favoritesOnly)
+		{
+			favoritesOnly = false;
+			updateFavoritesButtonStyle();
+		}
+		if (searchField.getText() != null && !searchField.getText().isEmpty())
+		{
+			boolean prev = updatingControls;
+			updatingControls = true;
+			searchField.setText("");
+			updatingControls = prev;
+		}
+	}
+
 	private void selectSkill(GatheringSkill skill)
 	{
+		clearSearchAndFavoritesQuietly();
 		this.selectedSkill = skill;
 		persistString(KEY_LAST_SKILL, skill.name());
 		updateSkillTabStyles();
@@ -547,7 +604,7 @@ public class SpotFinderPanel extends PluginPanel
 
 	private void selectBestResourceForLevel()
 	{
-		searchField.setText("");
+		clearSearchAndFavoritesQuietly();
 		ResourceType best = SpotRanker.recommendBestResource(selectedSkill, accountSnapshot, buildRankOptions());
 		if (best != null)
 		{
@@ -690,19 +747,39 @@ public class SpotFinderPanel extends PluginPanel
 
 	private void rebuildSpotList()
 	{
+		int prevScroll = resultsScrollPane != null ? resultsScrollPane.getVerticalScrollBar().getValue() : 0;
+
 		spotListPanel.removeAll();
 
 		String query = searchField.getText() != null ? searchField.getText().trim().toLowerCase(Locale.ROOT) : "";
 		boolean isSearching = !query.isEmpty();
+		ResourceType selectedResource = (ResourceType) resourceCombo.getSelectedItem();
+
+		String contextKey = favoritesOnly
+			? "FAV|" + query
+			: (isSearching ? "SEARCH|" + query : selectedSkill.name() + "|" + (selectedResource != null ? selectedResource.name() : ""));
+		boolean sameContext = contextKey.equals(lastListContext);
+		lastListContext = contextKey;
 
 		List<GatheringSpot> candidates;
-		if (isSearching)
+		if (favoritesOnly)
+		{
+			List<GatheringSpot> favs = new ArrayList<>();
+			for (GatheringSpot spot : SpotCatalog.getAllSpots())
+			{
+				if (favoriteIds.contains(spot.getId()))
+				{
+					favs.add(spot);
+				}
+			}
+			candidates = isSearching ? filterBySearch(favs, query) : favs;
+		}
+		else if (isSearching)
 		{
 			candidates = filterBySearch(SpotCatalog.getAllSpots(), query);
 		}
 		else
 		{
-			ResourceType selectedResource = (ResourceType) resourceCombo.getSelectedItem();
 			candidates = selectedResource != null
 				? SpotCatalog.getSpotsForResource(selectedResource)
 				: SpotCatalog.getSpotsForSkill(selectedSkill);
@@ -711,32 +788,31 @@ public class SpotFinderPanel extends PluginPanel
 		RankOptions options = buildRankOptions();
 		AccountMode effectiveMode = SpotRanker.resolveAccountMode(options.getAccountMode(), accountSnapshot);
 		List<EvaluatedSpot> ranked = SpotRanker.rank(candidates, accountSnapshot, options);
-
-		GridBagConstraints c = new GridBagConstraints();
-		c.gridx = 0;
-		c.gridy = 0;
-		c.weightx = 1.0;
-		c.fill = GridBagConstraints.HORIZONTAL;
-		c.anchor = GridBagConstraints.NORTH;
+		boolean showResourcePrefix = isSearching || favoritesOnly;
 
 		if (ranked.isEmpty())
 		{
-			resultCountLabel.setText("0 spots matched");
+			resultCountLabel.setText(favoritesOnly ? "0 favorite spots" : "0 spots matched");
+			String emptyMsg = favoritesOnly && favoriteIds.isEmpty()
+				? "No favorite spots pinned yet. Click the star on any spot card to pin it here."
+				: "No spots match your current filters. Try toggling Unlocked or F2P off, or clearing search.";
 			JTextArea empty = SpotCardPanel.createWrappedText(
-				"No spots match your current filters. Try toggling Unlocked or F2P off, or clearing search.",
+				emptyMsg,
 				FontManager.getRunescapeSmallFont(),
 				Color.GRAY
 			);
 			empty.setBorder(new EmptyBorder(18, 8, 18, 8));
-			spotListPanel.add(empty, c);
+			spotListPanel.add(empty);
 		}
 		else
 		{
 			long unlockedCount = ranked.stream().filter(EvaluatedSpot::isUnlocked).count();
 			long boostableCount = ranked.stream().filter(EvaluatedSpot::isBoostable).count();
+			String countPrefix = favoritesOnly ? "Favorites: " : "";
+			String noun = isSearching ? (ranked.size() == 1 ? " match" : " matches") : (ranked.size() == 1 ? " spot" : " spots");
 			if (accountSnapshot.isLoggedIn())
 			{
-				String summary = ranked.size() + " spots (" + unlockedCount + " unlocked";
+				String summary = countPrefix + ranked.size() + noun + " (" + unlockedCount + " unlocked";
 				if (boostableCount > 0)
 				{
 					summary += ", " + boostableCount + " boostable";
@@ -746,7 +822,7 @@ public class SpotFinderPanel extends PluginPanel
 			}
 			else
 			{
-				resultCountLabel.setText(ranked.size() + " spots");
+				resultCountLabel.setText(countPrefix + ranked.size() + noun);
 			}
 
 			int rank = 1;
@@ -760,19 +836,23 @@ public class SpotFinderPanel extends PluginPanel
 					isActive,
 					activeDestination,
 					effectiveMode,
-					isSearching,
+					showResourcePrefix,
 					onSelectSpot,
 					onClearRoute,
 					this::toggleFavorite
 				);
-				c.insets = new Insets(0, 0, 6, 0);
-				spotListPanel.add(card, c);
-				c.gridy++;
+				spotListPanel.add(card);
 			}
 		}
 
 		spotListPanel.revalidate();
 		spotListPanel.repaint();
+
+		if (resultsScrollPane != null)
+		{
+			int targetScroll = sameContext ? prevScroll : 0;
+			SwingUtilities.invokeLater(() -> resultsScrollPane.getVerticalScrollBar().setValue(targetScroll));
+		}
 	}
 
 	private static List<GatheringSpot> filterBySearch(List<GatheringSpot> source, String query)
@@ -918,9 +998,15 @@ public class SpotFinderPanel extends PluginPanel
 					int playerLevel = resource.getSkill() == GatheringSkill.STATIONS
 						? 99
 						: accountSnapshot.getSkillLevel(resource.getSkill().getApiSkill());
-					if (playerLevel < resource.getRequiredLevel() || !worldOk)
+					if (!worldOk)
 					{
 						setForeground(Color.GRAY);
+					}
+					else if (playerLevel < resource.getRequiredLevel())
+					{
+						boolean boostable = config.showBoostableSpots()
+							&& (resource.getRequiredLevel() - playerLevel) <= SpotRanker.MAX_BOOST_LEVELS;
+						setForeground(boostable ? BOOSTABLE_TEXT : Color.GRAY);
 					}
 					else
 					{

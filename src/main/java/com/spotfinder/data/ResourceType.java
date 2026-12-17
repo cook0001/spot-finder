@@ -69,17 +69,32 @@ public enum ResourceType
 			ObjectID.FOSSIL_CEP_MULTI1, ObjectID.FOSSIL_CEP_MULTI2, ObjectID.FOSSIL_CEP_MULTI3,
 			ObjectID.FOSSIL_CEP_MULTI4, ObjectID.FOSSIL_CEP_MULTI5, ObjectID.FOSSIL_CEP_MULTI6
 		),
-		ids(), actions("Chop"), null, true, false, null
+		ids(), actions("Chop"), null, true, true, null
+	),
+	CAMPHOR_TREE(
+		GatheringSkill.WOODCUTTING, "Camphor Tree", 66, ItemID.CAMPHOR_LOGS, true, "Camphor_tree",
+		ids(ObjectID.CAMPHOR_TREE, ObjectID.CAMPHOR_TREE_FULLYGROWN),
+		ids(), actions(), null, false, true, null
 	),
 	MAGIC_TREE(
 		GatheringSkill.WOODCUTTING, "Magic Tree", 75, ItemID.MAGIC_LOGS, true, "Magic_tree",
 		ids(ObjectID.MAGICTREE, ObjectID.PRIF_MAGICTREE),
 		ids(), actions(), null, false, false, null
 	),
+	IRONWOOD_TREE(
+		GatheringSkill.WOODCUTTING, "Ironwood Tree", 80, ItemID.IRONWOOD_LOGS, true, "Ironwood_tree",
+		ids(ObjectID.IRONWOOD_TREE, ObjectID.IRONWOOD_TREE_FULLYGROWN),
+		ids(), actions(), null, false, true, null
+	),
 	REDWOOD_TREE(
 		GatheringSkill.WOODCUTTING, "Redwood Tree", 90, ItemID.REDWOOD_LOGS, true, "Redwood_tree",
 		ids(ObjectID.REDWOODTREE_L, ObjectID.REDWOODTREE_R),
 		ids(), actions("Chop down"), terms("Redwood"), false, true, null
+	),
+	ROSEWOOD_TREE(
+		GatheringSkill.WOODCUTTING, "Rosewood Tree", 92, ItemID.ROSEWOOD_LOGS, true, "Rosewood_tree",
+		ids(ObjectID.ROSEWOOD_TREE, ObjectID.ROSEWOOD_TREE_FULLYGROWN),
+		ids(), actions(), null, false, true, null
 	),
 
 	COPPER_ORE(
@@ -110,6 +125,11 @@ public enum ResourceType
 	SILVER_ORE(
 		GatheringSkill.MINING, "Silver Rocks", 20, ItemID.SILVER_ORE, false, "Silver_rocks",
 		ids(ObjectID.SILVERROCK1, ObjectID.SILVERROCK2, ObjectID.PRIF_MINE_SILVERROCK1),
+		ids(), null, null
+	),
+	LEAD_ORE(
+		GatheringSkill.MINING, "Lead Rocks", 25, ItemID.LEAD_ORE, true, "Lead_rocks",
+		ids(ObjectID.LEADROCK1),
 		ids(), null, null
 	),
 	MOTHERLODE_MINE(
@@ -159,6 +179,11 @@ public enum ResourceType
 		ids(ObjectID.ENAKH_GRANITE_ROCKS),
 		ids(), null, null
 	),
+	RUBIUM(
+		GatheringSkill.MINING, "Rubium Rocks", 48, ItemID.RUBIUM_SPLINTERS, true, "Rubium_rocks",
+		ids(ObjectID.RUBIUMROCK1, ObjectID.RUBIUMDEPOSIT1),
+		ids(), null, null
+	),
 	MITHRIL_ORE(
 		GatheringSkill.MINING, "Mithril Rocks", 55, ItemID.MITHRIL_ORE, false, "Mithril_rocks",
 		ids(ObjectID.MITHRILROCK1, ObjectID.MITHRILROCK2, ObjectID.PRIF_MINE_MITHRILROCK1),
@@ -172,6 +197,11 @@ public enum ResourceType
 	ADAMANTITE_ORE(
 		GatheringSkill.MINING, "Adamantite Rocks", 70, ItemID.ADAMANTITE_ORE, false, "Adamantite_rocks",
 		ids(ObjectID.ADAMANTITEROCK1, ObjectID.ADAMANTITEROCK2, ObjectID.PRIF_MINE_ADAMANTITEROCK1),
+		ids(), null, null
+	),
+	NICKEL_ORE(
+		GatheringSkill.MINING, "Nickel Rocks", 74, ItemID.NICKEL_ORE, true, "Nickel_rocks",
+		ids(ObjectID.NICKELROCK1),
 		ids(), null, null
 	),
 	RUNITE_ORE(
@@ -272,7 +302,7 @@ public enum ResourceType
 	),
 	SWAMP_LIZARD(
 		GatheringSkill.HUNTER, "Swamp Lizard", 29, ItemID.GREEN_SALAMANDER, true, "Swamp_lizard",
-		ids(ObjectID.HUNTING_SAPLING_UP_SWAMP), ids(NpcID.SALAMANDER_GREEN), null, null
+		ids(ObjectID.HUNTING_SAPLING_UP_SWAMP, ObjectID.HUNTING_SAPLING_UP_RESET_SWAMP), ids(NpcID.SALAMANDER_GREEN), null, null
 	),
 	SPINED_LARUPIA(
 		GatheringSkill.HUNTER, "Spined Larupia", 31, ItemID.HUNTING_LARUPIA_MEAT, true, "Spined_larupia",
@@ -292,7 +322,7 @@ public enum ResourceType
 	),
 	ORANGE_SALAMANDER(
 		GatheringSkill.HUNTER, "Orange Salamander", 47, ItemID.ORANGE_SALAMANDER, true, "Orange_salamander",
-		ids(ObjectID.HUNTING_SAPLING_UP_ORANGE), ids(NpcID.SALAMANDER_ORANGE), null, null
+		ids(ObjectID.HUNTING_SAPLING_UP_ORANGE, ObjectID.HUNTING_SAPLING_UP_RESET_ORANGE), ids(NpcID.SALAMANDER_ORANGE), null, null
 	),
 	GREY_CHINCHOMPA(
 		GatheringSkill.HUNTER, "Grey Chinchompa", 53, ItemID.CHINCHOMPA_CAPTURED, true, "Chinchompa",
@@ -308,7 +338,7 @@ public enum ResourceType
 	),
 	RED_SALAMANDER(
 		GatheringSkill.HUNTER, "Red Salamander", 59, ItemID.RED_SALAMANDER, true, "Red_salamander",
-		ids(ObjectID.HUNTING_SAPLING_UP_RED), ids(NpcID.SALAMANDER_RED), null, null
+		ids(ObjectID.HUNTING_SAPLING_UP_RED, ObjectID.HUNTING_SAPLING_UP_RESET_RED), ids(NpcID.SALAMANDER_RED), null, null
 	),
 	MANIACAL_MONKEY(
 		GatheringSkill.HUNTER, "Maniacal Monkeys", 60, ItemID.BALLISTA_ROPE, true, "Maniacal_monkey_(Hunter)",
@@ -324,7 +354,7 @@ public enum ResourceType
 	),
 	BLACK_SALAMANDER(
 		GatheringSkill.HUNTER, "Black Salamander", 67, ItemID.BLACK_SALAMANDER, true, "Black_salamander",
-		ids(ObjectID.HUNTING_SAPLING_UP_BLACK), ids(NpcID.SALAMANDER_BLACK), null, null
+		ids(ObjectID.HUNTING_SAPLING_UP_BLACK, ObjectID.HUNTING_SAPLING_UP_RESET_BLACK), ids(NpcID.SALAMANDER_BLACK), null, null
 	),
 	SUNLIGHT_ANTELOPE(
 		GatheringSkill.HUNTER, "Sunlight Antelope", 72, ItemID.SUNLIGHT_ANTLER, true, "Sunlight_antelope",
@@ -340,7 +370,7 @@ public enum ResourceType
 	),
 	TECU_SALAMANDER(
 		GatheringSkill.HUNTER, "Tecu Salamander", 79, ItemID.MOUNTAIN_SALAMANDER, true, "Tecu_salamander",
-		ids(), ids(NpcID.SALAMANDER_MOUNTAIN), null, null
+		ids(ObjectID.HUNTING_SAPLING_UP_MOUNTAIN, ObjectID.HUNTING_SAPLING_UP_RESET_MOUNTAIN), ids(NpcID.SALAMANDER_MOUNTAIN), null, null
 	),
 	HERBIBOAR(
 		GatheringSkill.HUNTER, "Herbiboar", 80, ItemID.HERBIBOARPET, true, "Herbiboar",
@@ -410,16 +440,16 @@ public enum ResourceType
 	),
 
 	ROOFTOP_COURSES(
-		GatheringSkill.AGILITY, "Rooftop Courses", 1, ItemID.GRACE, true, "Rooftop_Agility_Courses",
-		ids(), ids(), actions("Climb", "Climb-up", "Climb-on", "Climb-down", "Squeeze-through", "Walk-across", "Swing-on"), null, false, false, null
+		GatheringSkill.AGILITY, "Rooftop Courses", 10, ItemID.GRACE, true, "Rooftop_Agility_Courses",
+		ids(), ids(), actions("Climb", "Climb-up", "Climb-on", "Climb-down", "Climb-over", "Squeeze-through", "Walk-across", "Swing-on", "Jump", "Leap", "Cross", "Balance", "Vault"), null, false, false, null
 	),
 	SPECIALTY_COURSES(
 		GatheringSkill.AGILITY, "Specialty & Guild Courses", 1, ItemID.GRACEFUL_HOOD, true, "Agility_training",
-		ids(), ids(), actions("Climb", "Climb-up", "Climb-on", "Climb-down", "Squeeze-through", "Walk-across", "Swing-on"), null, false, false, null
+		ids(), ids(), actions("Climb", "Climb-up", "Climb-on", "Climb-down", "Climb-over", "Squeeze-through", "Walk-across", "Swing-on", "Jump", "Leap", "Cross", "Balance", "Vault"), null, false, false, null
 	),
 	HALLOWED_SEPULCHRE(
 		GatheringSkill.AGILITY, "Hallowed Sepulchre", 52, ItemID.HALLOWED_MARK, true, "Hallowed_Sepulchre",
-		ids(), ids(), "Enter", null
+		ids(ObjectID.SEPULCHRE_OW_ENTRANCE), ids(), actions("Enter", "Climb-down"), terms("Stairs", "Sepulchre"), false, false, null
 	),
 
 	F2P_ALTARS(
@@ -449,33 +479,52 @@ public enum ResourceType
 	),
 	OURANIA_AND_GOTR(
 		GatheringSkill.RUNECRAFT, "GOTR & Ourania (ZMI)", 1, ItemID.ABYSSAL_PEARL, true, "Guardians_of_the_Rift",
-		ids(ObjectID.GOTR_PORTAL_AIR, ObjectID.GOTR_PORTAL_WATER),
+		ids(
+			ObjectID.GOTR_PORTAL_AIR, ObjectID.GOTR_PORTAL_WATER,
+			ObjectID.GOTR_PORTAL_EARTH, ObjectID.GOTR_PORTAL_FIRE,
+			ObjectID.GOTR_PORTAL_MIND, ObjectID.GOTR_PORTAL_CHAOS,
+			ObjectID.GOTR_PORTAL_DEATH, ObjectID.GOTR_PORTAL_BLOOD,
+			ObjectID.GOTR_PORTAL_BODY, ObjectID.GOTR_PORTAL_COSMIC,
+			ObjectID.GOTR_PORTAL_NATURE, ObjectID.GOTR_PORTAL_LAW,
+			ObjectID.RC_ZMI_DUNGEON_CRACKED_CENTER_ALTAR
+		),
 		ids(), "Craft-rune", null
 	),
 	BLOOD_AND_SOUL(
 		GatheringSkill.RUNECRAFT, "Blood & Soul Altars", 77, ItemID.BLOODRUNE, true, "Blood_altar",
-		ids(ObjectID.ARCHEUS_ALTAR_BLOOD, ObjectID.ARCHEUS_ALTAR_SOUL, ObjectID.BLOODTEMPLE_RUINED),
+		ids(ObjectID.ARCHEUS_ALTAR_BLOOD, ObjectID.ARCHEUS_ALTAR_SOUL, ObjectID.BLOOD_ALTAR, ObjectID.BLOODTEMPLE_RUINED),
 		ids(), actions("Bind", "Craft-rune"), null, false, false, null
 	),
 
 	FURNACE(
 		GatheringSkill.STATIONS, "Furnaces", 1, ItemID.GOLD_BAR, false, "Furnace",
-		ids(ObjectID.FURNACE, ObjectID.FURNACE2, ObjectID.VARROCK_DIARY_FURNACE, ObjectID.IZNOT_CLAY_FORGE, ObjectID.PRIF_FURNACE),
+		ids(
+			ObjectID.FURNACE, ObjectID.FURNACE2, ObjectID.VARROCK_DIARY_FURNACE,
+			ObjectID.IZNOT_CLAY_FORGE, ObjectID.PRIF_FURNACE, ObjectID.CAM_TORUM_FURNACE
+		),
 		ids(), "Smelt", null
 	),
 	ANVIL(
 		GatheringSkill.STATIONS, "Anvils", 1, ItemID.RUNITE_BAR, false, "Anvil",
-		ids(ObjectID.ANVIL),
+		ids(ObjectID.ANVIL, ObjectID.CAM_TORUM_ANVIL),
 		ids(), "Smith", null
 	),
 	COOKING_RANGE(
 		GatheringSkill.STATIONS, "Cooking Ranges & Fires", 1, ItemID.SHARK, false, "Range",
-		ids(ObjectID.RANGE, ObjectID.DS2_GUILD_COOKING_RANGE, ObjectID.IZNOT_CLAY_RANGE, ObjectID.FIRE),
+		ids(
+			ObjectID.RANGE, ObjectID.COOKSQUESTRANGE,
+			ObjectID.HOS_COOKING_RANGE, ObjectID.HOS_COOKING_RANGE_02,
+			ObjectID.DS2_GUILD_COOKING_RANGE, ObjectID.IZNOT_CLAY_RANGE,
+			ObjectID.FIRE, ObjectID.FIRE_COOK
+		),
 		ids(), "Cook", null
 	),
 	SPINNING_WHEEL(
 		GatheringSkill.STATIONS, "Spinning Wheels", 1, ItemID.BOW_STRING, false, "Spinning_wheel",
-		ids(ObjectID.SPINNINGWHEEL),
+		ids(
+			ObjectID.SPINNINGWHEEL, ObjectID.IZNOT_SPINNING_WHEEL,
+			ObjectID.KR_SPINNINGWHEEL, ObjectID.ELF_VILLAGE_SPINNING_WHEEL
+		),
 		ids(), "Spin", null
 	);
 

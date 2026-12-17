@@ -4,6 +4,7 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.Builder;
 import lombok.Singular;
 import lombok.Value;
@@ -25,6 +26,9 @@ public class SpotRequirement
 	@Singular("skillLevel")
 	Map<Skill, Integer> extraSkillLevels;
 
+	@Singular("nonBoostableSkill")
+	Set<Skill> nonBoostableSkills;
+
 	@Singular("quest")
 	List<Quest> requiredQuests;
 
@@ -32,6 +36,11 @@ public class SpotRequirement
 	List<DiaryTier> requiredDiaries;
 
 	String extraNote;
+
+	public boolean isSkillBoostable(Skill skill)
+	{
+		return boostable && (nonBoostableSkills == null || !nonBoostableSkills.contains(skill));
+	}
 
 	public Map<Skill, Integer> getEffectiveSkillLevels(GatheringSkill primarySkill, int baseLevel)
 	{

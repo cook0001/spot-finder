@@ -337,7 +337,7 @@ final class FishingSpots
 					.skillLevel(Skill.STRENGTH, 15)
 					.extraNote("Complete Barbarian Fishing training with Otto")
 					.build())
-				.tip("Bank chest 30t north — great for banking fish with Fish Barrel.")
+				.tip("Bank chest 30t north; convenient for banking fish with Fish Barrel.")
 				.build(),
 
 			GatheringSpot.builder()
@@ -469,7 +469,7 @@ final class FishingSpots
 					.membersOnly(true)
 					.extraNote("Fire Cape required; bring Ice Gloves, Oily Fishing Rod, and Hammer")
 					.build())
-				.tip("Zero banking required — smash eels with a hammer for stackable Tokkul & onyx bolt tips.")
+				.tip("Zero banking required; smash eels with a hammer for stackable Tokkul & onyx bolt tips.")
 				.build(),
 
 			// Minnows
@@ -487,7 +487,7 @@ final class FishingSpots
 					.quest(Quest.FISHING_CONTEST)
 					.extraNote("Full Angler's outfit + Fishing Contest required to board platform")
 					.build())
-				.tip("Stackable minnows (40 minnows = 1 noted shark) — fastest sharks in the game.")
+				.tip("Stackable minnows (40 minnows = 1 noted shark); fastest sharks in the game.")
 				.build(),
 
 			// Anglerfish

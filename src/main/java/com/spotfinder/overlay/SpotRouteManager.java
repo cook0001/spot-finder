@@ -64,7 +64,8 @@ public class SpotRouteManager
 	private WorldMapPoint spotMapPoint;
 	private WorldMapPoint bankMapPoint;
 	private volatile boolean shortestPathActive;
-	private volatile boolean ownsHintArrow;
+	@Nullable
+	private volatile WorldPoint ownedHintArrowPoint;
 	private volatile boolean running = true;
 	private volatile boolean shortestPathAvailable;
 
@@ -206,11 +207,18 @@ public class SpotRouteManager
 	{
 		if (activeSpot == null || !config.showHintArrow() || client.getGameState() != GameState.LOGGED_IN)
 		{
-			if (ownsHintArrow)
+			if (ownedHintArrowPoint != null)
 			{
 				clearHintArrowNow();
 			}
 			return;
+		}
+
+		// If another plugin or the game replaced our hint arrow, relinquish ownership instead of stomping it.
+		if (ownedHintArrowPoint != null
+			&& (!client.hasHintArrow() || !ownedHintArrowPoint.equals(client.getHintArrowPoint())))
+		{
+			ownedHintArrowPoint = null;
 		}
 
 		WorldPoint target = getActiveTargetPoint();
@@ -223,7 +231,7 @@ public class SpotRouteManager
 		WorldPoint playerLoc = player.getWorldLocation();
 		if (playerLoc.getPlane() != target.getPlane())
 		{
-			if (ownsHintArrow)
+			if (ownedHintArrowPoint != null)
 			{
 				clearHintArrowNow();
 			}
@@ -236,7 +244,7 @@ public class SpotRouteManager
 		int distance = playerLoc.distanceTo2D(target);
 		if (distance <= clearThreshold)
 		{
-			if (ownsHintArrow)
+			if (ownedHintArrowPoint != null)
 			{
 				clearHintArrowNow();
 			}
@@ -247,17 +255,16 @@ public class SpotRouteManager
 		LocalPoint local = worldView != null ? LocalPoint.fromWorld(worldView, target) : null;
 		if (local != null && worldView.contains(local))
 		{
-			if (!ownsHintArrow || !target.equals(client.getHintArrowPoint()))
+			if (ownedHintArrowPoint == null || !target.equals(ownedHintArrowPoint))
 			{
-				// Never stomp a hint arrow belonging to a quest, slayer, or clue plugin
-				if (!client.hasHintArrow() || ownsHintArrow)
+				if (!client.hasHintArrow() || ownedHintArrowPoint != null)
 				{
 					client.setHintArrow(target);
-					ownsHintArrow = true;
+					ownedHintArrowPoint = target;
 				}
 			}
 		}
-		else if (ownsHintArrow)
+		else if (ownedHintArrowPoint != null)
 		{
 			clearHintArrowNow();
 		}
@@ -332,7 +339,11 @@ public class SpotRouteManager
 	{
 		final long gen = routeGeneration.get();
 		clientThread.invokeLater(() -> {
-			if (!running || routeGeneration.get() != gen || !target.equals(getActiveTargetPoint()) || !config.routeWithShortestPath())
+			if (!running
+				|| client.getGameState() != GameState.LOGGED_IN
+				|| routeGeneration.get() != gen
+				|| !target.equals(getActiveTargetPoint())
+				|| !config.routeWithShortestPath())
 			{
 				return;
 			}
@@ -367,7 +378,7 @@ public class SpotRouteManager
 
 	private void clearOwnedHintArrow()
 	{
-		if (!ownsHintArrow)
+		if (ownedHintArrowPoint == null)
 		{
 			return;
 		}
@@ -376,10 +387,14 @@ public class SpotRouteManager
 
 	private void clearHintArrowNow()
 	{
-		if (ownsHintArrow)
+		WorldPoint owned = ownedHintArrowPoint;
+		if (owned != null)
 		{
-			client.clearHintArrow();
-			ownsHintArrow = false;
+			if (client.hasHintArrow() && owned.equals(client.getHintArrowPoint()))
+			{
+				client.clearHintArrow();
+			}
+			ownedHintArrowPoint = null;
 		}
 	}
 }

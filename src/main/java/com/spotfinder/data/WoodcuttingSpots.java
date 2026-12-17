@@ -24,6 +24,7 @@ final class WoodcuttingSpots
 	private static final WorldPoint FARMING_GUILD_BANK = new WorldPoint(1253, 3741, 0);
 	private static final WorldPoint MYTHS_GUILD_BANK = new WorldPoint(2463, 2847, 1);
 	private static final WorldPoint HOSIDIUS_BANK = new WorldPoint(1748, 3598, 0);
+	private static final WorldPoint GREAT_CONCH_BANK = new WorldPoint(3182, 2419, 0);
 
 	private static final SpotRequirement WC_GUILD_REQ = SpotRequirement.builder()
 		.membersOnly(true)
@@ -465,6 +466,57 @@ final class WoodcuttingSpots
 				.tip("Top non-tick-manipulation Woodcutting XP (90-110k/hr) plus Fossils and Mort Myre mushrooms.")
 				.build(),
 
+			// Camphor Trees
+			GatheringSpot.builder()
+				.id("wc-camphor-sacred-grove")
+				.resource(ResourceType.CAMPHOR_TREE)
+				.name("The Sacred Grove (Great Conch)")
+				.region("The Great Conch")
+				.location(new WorldPoint(3196, 2481, 0))
+				.highlightRadius(22)
+				.nodeCount(8)
+				.bank(BankInfo.membersBank("The Great Conch Bank", GREAT_CONCH_BANK, 66))
+				.requirements(SpotRequirement.builder()
+					.membersOnly(true)
+					.quest(Quest.THE_RED_REEF)
+					.skillLevel(Skill.SAILING, 52)
+					.skillLevel(Skill.SMITHING, 48)
+					.extraNote("Deposit box and prayer shrine inside the grove; Forestry bonus disabled")
+					.build())
+				.ironmanHighlight(true)
+				.tip("Eight camphor trees in a dense grove with an on-site deposit box for ship upgrades.")
+				.build(),
+			GatheringSpot.builder()
+				.id("wc-camphor-cape-conch")
+				.resource(ResourceType.CAMPHOR_TREE)
+				.name("Great Conch (NW of Cape Conch)")
+				.region("The Great Conch")
+				.location(new WorldPoint(3247, 2396, 0))
+				.nodeCount(3)
+				.bank(BankInfo.membersBank("The Great Conch Bank", GREAT_CONCH_BANK, 68))
+				.requirements(SpotRequirement.builder()
+					.membersOnly(true)
+					.quest(Quest.TROUBLED_TORTUGANS)
+					.skillLevel(Skill.SAILING, 45)
+					.build())
+				.tip("Three open camphor trees accessible before completing The Red Reef.")
+				.build(),
+			GatheringSpot.builder()
+				.id("wc-camphor-summer-shore")
+				.resource(ResourceType.CAMPHOR_TREE)
+				.name("Great Conch (West of Summer Shore)")
+				.region("The Great Conch")
+				.location(new WorldPoint(3110, 2411, 0))
+				.nodeCount(3)
+				.bank(BankInfo.membersBank("The Great Conch Bank", GREAT_CONCH_BANK, 74))
+				.requirements(SpotRequirement.builder()
+					.membersOnly(true)
+					.quest(Quest.TROUBLED_TORTUGANS)
+					.skillLevel(Skill.SAILING, 45)
+					.build())
+				.tip("Three western Great Conch camphor trees near Summer Shore.")
+				.build(),
+
 			// Magic Trees
 			GatheringSpot.builder()
 				.id("wc-magic-wc-guild")
@@ -526,6 +578,26 @@ final class WoodcuttingSpots
 				.tip("Classic quiet 4-tree cluster south of Seers' Village.")
 				.build(),
 
+			// Ironwood Trees
+			GatheringSpot.builder()
+				.id("wc-ironwood-sunbleak")
+				.resource(ResourceType.IRONWOOD_TREE)
+				.name("Sunbleak Island")
+				.region("Shrouded Ocean")
+				.location(new WorldPoint(2218, 2331, 0))
+				.highlightRadius(32)
+				.nodeCount(14)
+				.bank(BankInfo.NONE)
+				.requirements(SpotRequirement.builder()
+					.membersOnly(true)
+					.skillLevel(Skill.SAILING, 72)
+					.nonBoostableSkill(Skill.SAILING)
+					.extraNote("Requires Adamant helm to cross tangled kelp; buildable bank chest amenity on island")
+					.build())
+				.ironmanHighlight(true)
+				.tip("14 ironwood trees on Sunbleak Island; build the island bank chest to bank logs directly.")
+				.build(),
+
 			// Redwood Trees
 			GatheringSpot.builder()
 				.id("wc-redwood-wc-guild")
@@ -553,6 +625,26 @@ final class WoodcuttingSpots
 					.extraNote("Requires a grown Redwood tree in the Farming Guild patch")
 					.build())
 				.tip("Personal redwood right by Farming Guild bank chest (no +7 WC boost).")
+				.build(),
+
+			// Rosewood Trees
+			GatheringSpot.builder()
+				.id("wc-rosewood-drumstick")
+				.resource(ResourceType.ROSEWOOD_TREE)
+				.name("Drumstick Isle")
+				.region("Western Ocean")
+				.location(new WorldPoint(2146, 3547, 0))
+				.highlightRadius(28)
+				.nodeCount(10)
+				.bank(BankInfo.NONE)
+				.requirements(SpotRequirement.builder()
+					.membersOnly(true)
+					.skillLevel(Skill.SAILING, 79)
+					.nonBoostableSkill(Skill.SAILING)
+					.extraNote("Requires Adamant keel or better; fast reach via Prifddinas Portal of Meilyr")
+					.build())
+				.ironmanHighlight(true)
+				.tip("Only rosewood grove in OSRS (10 trees); top tier lumber for late-game Sailing upgrades.")
 				.build()
 		);
 	}

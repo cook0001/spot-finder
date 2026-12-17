@@ -13,10 +13,9 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.awt.RenderingHints;
@@ -36,6 +35,7 @@ import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.DynamicGridLayout;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.util.LinkBrowser;
 
@@ -61,8 +61,8 @@ class SpotCardPanel extends JPanel
 	private static final Color BANK_GOLD = new Color(245, 192, 72);
 	private static final Color BANK_GOLD_HOVER = new Color(255, 208, 102);
 
-	private static final Icon STAR_FILLED = new StarIcon(12, BANK_GOLD, true);
-	private static final Icon STAR_OUTLINE = new StarIcon(12, new Color(128, 128, 136), false);
+	static final Icon STAR_FILLED = new StarIcon(12, BANK_GOLD, true);
+	static final Icon STAR_OUTLINE = new StarIcon(12, new Color(128, 128, 136), false);
 
 	SpotCardPanel(
 		int rank,
@@ -79,7 +79,7 @@ class SpotCardPanel extends JPanel
 		GatheringSpot spot = evaluated.getSpot();
 		boolean activeBankRoute = active && activeDestination == SpotRouteManager.RouteDestination.BANK;
 
-		setLayout(new GridBagLayout());
+		setLayout(new DynamicGridLayout(0, 1, 0, 2));
 		setBackground(ColorScheme.DARKER_GRAY_COLOR);
 		Color cardBorderColor = active
 			? (activeBankRoute ? BANK_GOLD : ACCENT_TEAL)
@@ -88,13 +88,6 @@ class SpotCardPanel extends JPanel
 			new LineBorder(cardBorderColor, active ? 2 : 1),
 			new EmptyBorder(7, 8, 7, 8)
 		));
-
-		GridBagConstraints c = new GridBagConstraints();
-		c.gridx = 0;
-		c.gridy = 0;
-		c.weightx = 1.0;
-		c.fill = GridBagConstraints.HORIZONTAL;
-		c.anchor = GridBagConstraints.NORTHWEST;
 
 		JPanel header = new JPanel(new BorderLayout(4, 0));
 		header.setOpaque(false);
@@ -108,7 +101,7 @@ class SpotCardPanel extends JPanel
 		String titleText = showResourcePrefix
 			? spot.getResource().getDisplayName() + " - " + spot.getName()
 			: spot.getName();
-		JTextArea nameArea = createWrappedText(titleText, FontManager.getRunescapeBoldFont(), Color.WHITE);
+		JTextArea nameArea = createWrappedText(titleText, FontManager.getRunescapeBoldFont(), Color.WHITE, 132);
 		header.add(nameArea, BorderLayout.CENTER);
 
 		JButton favBtn = new JButton(evaluated.isFavorite() ? STAR_FILLED : STAR_OUTLINE);
@@ -123,20 +116,18 @@ class SpotCardPanel extends JPanel
 		favBtn.addActionListener(e -> onToggleFavorite.accept(spot.getId()));
 		header.add(favBtn, BorderLayout.EAST);
 
-		add(header, c);
+		add(header);
 
-		c.gridy++;
-		c.insets = new Insets(1, 0, 4, 0);
 		JLabel regionLabel = new JLabel(spot.getRegion());
 		regionLabel.setFont(FontManager.getRunescapeSmallFont());
 		regionLabel.setForeground(MUTED_TEXT);
-		add(regionLabel, c);
+		regionLabel.setBorder(new EmptyBorder(0, 0, 2, 0));
+		add(regionLabel);
 
-		c.gridy++;
-		c.insets = new Insets(0, 0, 5, 0);
 		JPanel badges = new JPanel();
 		badges.setLayout(new BoxLayout(badges, BoxLayout.X_AXIS));
 		badges.setOpaque(false);
+		badges.setBorder(new EmptyBorder(0, 0, 3, 0));
 
 		if (!loggedIn)
 		{
@@ -177,7 +168,7 @@ class SpotCardPanel extends JPanel
 			addBadge(badges, "WILDY", BADGE_WILDY_BG, new Color(255, 210, 180));
 		}
 		badges.add(Box.createHorizontalGlue());
-		add(badges, c);
+		add(badges);
 
 		StringBuilder metrics = new StringBuilder();
 		metrics.append(spot.getNodeCount()).append(spot.getNodeCount() == 1 ? " node" : " nodes");
@@ -198,62 +189,51 @@ class SpotCardPanel extends JPanel
 			metrics.append("  |  You: ").append(evaluated.getDistanceFromPlayer()).append("t");
 		}
 
-		c.gridy++;
-		c.insets = new Insets(0, 0, 2, 0);
-		add(createWrappedText(metrics.toString(), FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY), c);
+		add(createWrappedText(metrics.toString(), FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY));
 
 		if (bank != null && bank.hasBanking())
 		{
 			String bankDetail = bank.getName();
 			if (!evaluated.isBankUnlocked())
 			{
-				String reqSummary = bank.getBankRequirementSummary();
-				if (!reqSummary.isEmpty())
+				String lockReason = evaluated.getBankLockReason();
+				if (lockReason != null && !lockReason.isEmpty())
 				{
-					bankDetail += " (needs " + reqSummary + ")";
+					bankDetail += " (needs " + lockReason + ")";
 				}
 			}
-			c.gridy++;
-			c.insets = new Insets(0, 0, 2, 0);
 			add(createWrappedText(
 				bankDetail,
 				FontManager.getRunescapeSmallFont(),
 				evaluated.isBankUnlocked() ? BANK_GOLD : LOCKED_TEXT
-			), c);
+			));
 		}
 
 		if (!evaluated.isUnlocked() && !evaluated.getMissingRequirements().isEmpty())
 		{
 			String prefix = evaluated.isBoostable() ? "Boostable: " : "Needs: ";
 			String joined = prefix + String.join(", ", evaluated.getMissingRequirements());
-			c.gridy++;
-			c.insets = new Insets(2, 0, 2, 0);
 			add(createWrappedText(
 				joined,
 				FontManager.getRunescapeSmallFont(),
 				evaluated.isBoostable() ? BOOSTABLE_TEXT : LOCKED_TEXT
-			), c);
+			));
 		}
 
 		String extraNote = spot.getRequirements() != null ? spot.getRequirements().getExtraNote() : null;
 		String tip = spot.getTip();
 		if (extraNote != null && !extraNote.isEmpty() && !extraNote.equals(tip))
 		{
-			c.gridy++;
-			c.insets = new Insets(2, 0, 0, 0);
-			add(createWrappedText("Note: " + extraNote, FontManager.getRunescapeSmallFont(), new Color(185, 200, 215)), c);
+			add(createWrappedText("Note: " + extraNote, FontManager.getRunescapeSmallFont(), new Color(185, 200, 215)));
 		}
 		if (tip != null && !tip.isEmpty())
 		{
-			c.gridy++;
-			c.insets = new Insets(2, 0, 0, 0);
-			add(createWrappedText(tip, FontManager.getRunescapeSmallFont(), MUTED_TEXT), c);
+			add(createWrappedText(tip, FontManager.getRunescapeSmallFont(), MUTED_TEXT));
 		}
 
-		c.gridy++;
-		c.insets = new Insets(7, 0, 0, 0);
 		JPanel actions = new JPanel(new GridLayout(1, 3, 4, 0));
 		actions.setOpaque(false);
+		actions.setBorder(new EmptyBorder(5, 0, 0, 0));
 
 		boolean activeSpotRoute = active && !activeBankRoute;
 		JButton routeBtn = createActionButton(
@@ -298,7 +278,7 @@ class SpotCardPanel extends JPanel
 		wikiBtn.addActionListener(e -> LinkBrowser.browse(spot.getResource().getWikiUrl()));
 		actions.add(wikiBtn);
 
-		add(actions, c);
+		add(actions);
 	}
 
 	private static void addBadge(JPanel row, String text, Color bg, Color fg)
@@ -318,19 +298,200 @@ class SpotCardPanel extends JPanel
 
 	static JTextArea createWrappedText(String text, Font font, Color fg)
 	{
-		JTextArea area = new JTextArea(text);
-		area.setEditable(false);
-		area.setFocusable(false);
-		area.setOpaque(false);
-		area.setLineWrap(true);
-		area.setWrapStyleWord(true);
-		area.setFont(font);
-		area.setForeground(fg);
-		area.setBorder(null);
-		// Seed width so initial preferred height wraps accurately before first viewport layout pass.
-		area.setSize(new Dimension(170, Short.MAX_VALUE));
-		area.setMinimumSize(new Dimension(0, 0));
-		return area;
+		return createWrappedText(text, font, fg, 174);
+	}
+
+	static JTextArea createWrappedText(String text, Font font, Color fg, int fallbackWidth)
+	{
+		return new WrappedTextArea(text, font, fg, fallbackWidth);
+	}
+
+	private static final class WrappedTextArea extends JTextArea
+	{
+		private final int fallbackWidth;
+		private int lastMeasuredWidth = -1;
+		private int lastMeasuredHeight = -1;
+
+		WrappedTextArea(String text, Font font, Color fg, int fallbackWidth)
+		{
+			super(text);
+			this.fallbackWidth = fallbackWidth;
+			setEditable(false);
+			setFocusable(false);
+			setOpaque(false);
+			setLineWrap(true);
+			setWrapStyleWord(true);
+			setFont(font);
+			setForeground(fg);
+			setBorder(null);
+		}
+
+		@Override
+		public void setText(String t)
+		{
+			lastMeasuredWidth = -1;
+			lastMeasuredHeight = -1;
+			super.setText(t);
+		}
+
+		@Override
+		public void setBounds(int x, int y, int width, int height)
+		{
+			int prevWidth = getWidth();
+			super.setBounds(x, y, width, height);
+			if (width > 0 && width != prevWidth && measureWrappedHeight(width) != height)
+			{
+				revalidate();
+			}
+		}
+
+		@Override
+		public Dimension getPreferredSize()
+		{
+			int width = getWidth() > 0 ? getWidth() : fallbackWidth;
+			int height = measureWrappedHeight(width);
+			// Keep preferred width small so sidebar cards never exceed RuneLite's narrow panel width.
+			return new Dimension(10, height);
+		}
+
+		@Override
+		public Dimension getMinimumSize()
+		{
+			return getPreferredSize();
+		}
+
+		@Override
+		public Dimension getMaximumSize()
+		{
+			return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+		}
+
+		private int measureWrappedHeight(int width)
+		{
+			int effectiveW = Math.max(24, width);
+			if (effectiveW == lastMeasuredWidth && lastMeasuredHeight > 0)
+			{
+				return lastMeasuredHeight;
+			}
+			Insets insets = getInsets();
+			int innerW = Math.max(16, effectiveW - insets.left - insets.right - 2);
+			FontMetrics fm = getFontMetrics(getFont());
+			int lineHeight = Math.max(1, fm.getHeight());
+			int lines = countWrappedLines(getText(), fm, innerW);
+			lastMeasuredWidth = effectiveW;
+			lastMeasuredHeight = lines * lineHeight + insets.top + insets.bottom;
+			return lastMeasuredHeight;
+		}
+
+		private static int countWrappedLines(String text, FontMetrics fm, int maxWidth)
+		{
+			if (text == null || text.isEmpty())
+			{
+				return 0;
+			}
+			int totalLines = 0;
+			int start = 0;
+			int len = text.length();
+			while (start <= len)
+			{
+				int nl = text.indexOf('\n', start);
+				String paragraph = nl >= 0 ? text.substring(start, nl) : text.substring(start);
+				totalLines += countParagraphLines(paragraph, fm, maxWidth);
+				if (nl < 0)
+				{
+					break;
+				}
+				start = nl + 1;
+			}
+			return Math.max(1, totalLines);
+		}
+
+		private static int countParagraphLines(String paragraph, FontMetrics fm, int maxWidth)
+		{
+			if (paragraph.isEmpty())
+			{
+				return 1;
+			}
+			if (fm.stringWidth(paragraph) <= maxWidth)
+			{
+				return 1;
+			}
+			int lines = 1;
+			int lineWidth = 0;
+			int i = 0;
+			int len = paragraph.length();
+			while (i < len)
+			{
+				int tokenStart = i;
+				boolean isSpace = paragraph.charAt(i) == ' ';
+				while (i < len && (paragraph.charAt(i) == ' ') == isSpace)
+				{
+					i++;
+				}
+				String token = paragraph.substring(tokenStart, i);
+				int tokenWidth = fm.stringWidth(token);
+				if (lineWidth == 0)
+				{
+					if (tokenWidth <= maxWidth)
+					{
+						lineWidth = tokenWidth;
+					}
+					else
+					{
+						// Break single oversized token across characters.
+						for (int c = 0; c < token.length(); c++)
+						{
+							int cw = fm.charWidth(token.charAt(c));
+							if (lineWidth > 0 && lineWidth + cw > maxWidth)
+							{
+								lines++;
+								lineWidth = cw;
+							}
+							else
+							{
+								lineWidth += cw;
+							}
+						}
+					}
+				}
+				else if (lineWidth + tokenWidth <= maxWidth)
+				{
+					lineWidth += tokenWidth;
+				}
+				else if (isSpace)
+				{
+					// Trailing spaces wrap cleanly onto the next line without counting as visible overflow.
+					lines++;
+					lineWidth = 0;
+				}
+				else
+				{
+					lines++;
+					if (tokenWidth <= maxWidth)
+					{
+						lineWidth = tokenWidth;
+					}
+					else
+					{
+						lineWidth = 0;
+						for (int c = 0; c < token.length(); c++)
+						{
+							int cw = fm.charWidth(token.charAt(c));
+							if (lineWidth > 0 && lineWidth + cw > maxWidth)
+							{
+								lines++;
+								lineWidth = cw;
+							}
+							else
+							{
+								lineWidth += cw;
+							}
+						}
+					}
+				}
+			}
+			return lines;
+		}
 	}
 
 	static JButton createActionButton(String text, Color bg, Color hoverBg, Color fg, Color borderColor)

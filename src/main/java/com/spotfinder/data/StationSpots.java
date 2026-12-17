@@ -46,6 +46,7 @@ final class StationSpots
 				.bank(BankInfo.bank("Edgeville Bank", EDGEVILLE_BANK, 13))
 				.requirements(SpotRequirement.F2P_OPEN)
 				.guildBoost(true)
+				.perkLabel("Varrock armour 2x")
 				.tip("Closest F2P/general furnace to a bank (13t); Varrock Armour gives chance to smelt 2 bars at once.")
 				.build(),
 			GatheringSpot.builder()
@@ -146,6 +147,7 @@ final class StationSpots
 				.bank(BankInfo.bank("Varrock West Bank", VARROCK_WEST_BANK, 10))
 				.requirements(SpotRequirement.F2P_OPEN)
 				.guildBoost(true)
+				.perkLabel("2 anvils, 10t bank")
 				.tip("Best overall anvil in OSRS (F2P & P2P): 10 tiles south of Varrock West Bank.")
 				.build(),
 			GatheringSpot.builder()
@@ -203,6 +205,7 @@ final class StationSpots
 				.bank(BankInfo.bank("Hosidius Kitchen Bank", HOSIDIUS_KITCHEN_BANK, 6))
 				.requirements(SpotRequirement.MEMBERS_OPEN)
 				.guildBoost(true)
+				.perkLabel("-5% burn rate")
 				.ironmanHighlight(true)
 				.tip("5% reduced burn chance and bank chest 6 tiles away; best overall cooking spot.")
 				.build(),
@@ -220,6 +223,7 @@ final class StationSpots
 					.quest(Quest.DRAGON_SLAYER_II)
 					.build())
 				.guildBoost(true)
+				.perkLabel("0-step bank")
 				.tip("Zero-step cooking: stand between the range and bank chest on the same tile.")
 				.build(),
 			GatheringSpot.builder()

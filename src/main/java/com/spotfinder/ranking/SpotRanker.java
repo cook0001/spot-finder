@@ -61,6 +61,10 @@ public final class SpotRanker
 				{
 					int deficit = entry.getValue() - current;
 					maxSkillDeficit = Math.max(maxSkillDeficit, deficit);
+					if (!req.isSkillBoostable(entry.getKey()))
+					{
+						hasNonSkillBlocker = true;
+					}
 					missing.add(entry.getValue() + " " + entry.getKey().getName() + " (have " + current + ")");
 				}
 			}
@@ -105,6 +109,7 @@ public final class SpotRanker
 		}
 
 		boolean bankUnlocked = isBankUnlocked(spot.getBank(), account);
+		String bankLockReason = bankUnlocked ? "" : computeBankLockReason(spot.getBank(), account);
 		Set<String> favorites = options.getFavoriteIds();
 		boolean favorite = favorites != null && favorites.contains(spot.getId());
 		int distanceFromPlayer = computePlayerDistance(spot.getLocation(), account);
@@ -115,6 +120,7 @@ public final class SpotRanker
 			spot,
 			status,
 			bankUnlocked,
+			bankLockReason,
 			favorite,
 			Collections.unmodifiableList(missing),
 			status == UnlockStatus.BOOSTABLE ? maxSkillDeficit : 0,
@@ -238,6 +244,19 @@ public final class SpotRanker
 		return meetsDiary || meetsSkill;
 	}
 
+	public static String computeBankLockReason(BankInfo bank, AccountSnapshot account)
+	{
+		if (bank == null || !bank.hasBanking() || !account.isLoggedIn())
+		{
+			return "";
+		}
+		if (bank.isMembersOnly() && !account.isMembersWorld())
+		{
+			return "Members world";
+		}
+		return bank.getBankRequirementSummary();
+	}
+
 	public static boolean isPrifddinasSurface(@Nullable WorldPoint pt)
 	{
 		return pt != null
@@ -247,7 +266,9 @@ public final class SpotRanker
 
 	public static boolean isUnderground(@Nullable WorldPoint pt)
 	{
-		return pt != null && pt.getY() >= 4500 && !isPrifddinasSurface(pt);
+		// Mainland/island surface stays below y=4160 (including Grimstone at y~4085); Zanaris (y~4377+),
+		// altar rooms, caves, and dungeons live at y >= 4160 (excluding Prifddinas surface).
+		return pt != null && pt.getY() >= 4160 && !isPrifddinasSurface(pt);
 	}
 
 	static int computePlayerDistance(WorldPoint spotPoint, AccountSnapshot account)

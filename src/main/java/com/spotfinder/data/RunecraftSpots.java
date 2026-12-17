@@ -132,7 +132,7 @@ final class RunecraftSpots
 					.quest(Quest.LUNAR_DIPLOMACY)
 					.build())
 				.ironmanHighlight(true)
-				.tip("Lv 40 Runecraft; no talisman needed — Moonclan teleport back to Lunar Bank.")
+				.tip("Lv 40 Runecraft; no talisman needed, Moonclan teleport back to Lunar Bank.")
 				.build(),
 			GatheringSpot.builder()
 				.id("rc-altar-nature")
@@ -212,6 +212,7 @@ final class RunecraftSpots
 					.quest(Quest.TEMPLE_OF_THE_EYE)
 					.build())
 				.guildBoost(true)
+				.perkLabel("Raiments +60% runes")
 				.ironmanHighlight(true)
 				.tip("Best overall Runecraft minigame; unlocks Raiments of the Eye (+60% runes) and Colossal Pouch.")
 				.build(),
